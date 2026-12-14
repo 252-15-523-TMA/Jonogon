@@ -60,7 +60,7 @@ export default function DocumentGraphView({ lang }: { lang: "bn" | "en" }) {
             style={{ backgroundColor: "var(--primary-green-light)", color: "var(--primary-green)" }}
           >
             <GitBranch className="w-3.5 h-3.5" />
-            {t("ইন্টারঅ্যাক্টিভ নথি নির্ভরতা গ্রাফ (Knowledge Graph)", "Interactive Document Dependency Knowledge Graph")}
+            {t("নথি প্রস্তুতির ধাপ ও পূর্বশর্ত", "Document Prerequisites & Step Order")}
           </span>
           <h3 id="doc-graph-heading" className="text-lg font-bold" style={{ color: "var(--text-main)" }}>
             {t("কোন নথির আগে কোন নথি লাগবে তা গ্রাফে দেখুন", "Click Any Target Document to Trace Prerequisites")}

@@ -25,6 +25,7 @@ const publicPages = new Set<JonogonPage>([
   "lost-document",
   "document-mismatch",
   "rejection-explainer",
+  "document-graph",
   "open-data",
 ]);
 

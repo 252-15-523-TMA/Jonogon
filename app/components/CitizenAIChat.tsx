@@ -402,12 +402,12 @@ export default function CitizenAIChat({ lang, nickname }: { lang: Language; nick
                   <MessageText text={message.text} />
                   {message.role === "assistant" && Boolean(message.piiRedacted && message.piiRedacted > 0) && (
                     <div className="mt-2 rounded-lg border px-2 py-1 text-[10px] font-semibold" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)", color: "var(--primary-green)" }}>
-                      {translate(lang, `গোপনীয়তা সুরক্ষা: পাঠানোর আগে ${message.piiRedacted}টি ব্যক্তিগত নম্বর/তথ্য স্বয়ংক্রিয়ভাবে মাস্ক করা হয়েছে।`, `Privacy Guard: ${message.piiRedacted} personal identifier(s) auto-masked before AI inference.`)}
+                      {translate(lang, `গোপনীয়তা সুরক্ষা: আপনার ${message.piiRedacted}টি ব্যক্তিগত তথ্য স্বয়ংক্রিয়ভাবে গোপন রাখা হয়েছে।`, `Privacy Guard: ${message.piiRedacted} personal detail(s) automatically hidden for your safety.`)}
                     </div>
                   )}
                   {message.role === "assistant" && message.citations && message.citations.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-1.5 border-t pt-2" style={{ borderColor: "var(--border-color)" }}>
-                      <span className="text-[10px] font-bold uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>{translate(lang, "যাচাইকৃত উৎস:", "Grounded Sources:")}</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>{translate(lang, "অফিশিয়াল সূত্র:", "Official Sources:")}</span>
                       {message.citations.map((cite) => (
                         <a key={cite.id} href={cite.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold hover:opacity-80" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)", color: "var(--primary-green)" }}>
                           {translate(lang, cite.titleBn, cite.titleEn)} ↗

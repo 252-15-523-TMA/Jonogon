@@ -51,8 +51,7 @@ import {
   UserRound,
   LogIn,
   UserPlus,
-  LogOut,
-  Database
+  LogOut
 } from "lucide-react";
 import { TRANSPORT_ROUTES } from "../transport-data";
 import BangladeshTransportMap from "./BangladeshTransportMap";
@@ -67,7 +66,6 @@ import BazaarWatchView from "./BazaarWatchView";
 import DocumentCheckerView from "./DocumentCheckerView";
 import DocumentGraphView from "./DocumentGraphView";
 import CivicAnalyticsDashboard from "./CivicAnalyticsDashboard";
-import CivicIntelligenceBento from "./CivicIntelligenceBento";
 import OpenDataObservatoryView from "./OpenDataObservatoryView";
 import { sanitizePII } from "@/lib/pii-sanitizer";
 import { toCSV } from "@/lib/formats";
@@ -88,6 +86,7 @@ export type FeaturePage =
   | "lost-document"
   | "document-mismatch"
   | "rejection-explainer"
+  | "document-graph"
   | "open-data";
 
 export type JonogonPage =
@@ -108,7 +107,7 @@ const FEATURE_PAGES: FeaturePage[] = [
   "transport-info", "civic-signal", "bazaar-watch", "safe-report", "rumor-buster",
   "nrb-gateway", "fee-calculator", "doc-checker", "scam-detector", "volunteer-grid",
   "government-complaint", "marriage-divorce", "lost-document", "document-mismatch", "rejection-explainer",
-  "open-data",
+  "document-graph", "open-data",
 ];
 
 const isFeaturePage = (page: JonogonPage): page is FeaturePage => FEATURE_PAGES.includes(page as FeaturePage);
@@ -648,7 +647,7 @@ const FEATURE_SEARCH_ENTRIES: PublicServiceSearchItem[] = [
   { id: "feature-lost-doc", page: "lost-document", titleBn: "হারানো নথি পুনরুদ্ধার", titleEn: "Lost Document Recovery", descriptionBn: "হারানো NID, পাসপোর্ট, জন্মসনদ ও লাইসেন্স", descriptionEn: "Replace a lost NID, passport, birth certificate, or licence", keywords: "lost missing stolen replacement duplicate reissue birth passport nid driving license" },
   { id: "feature-mismatch", page: "document-mismatch", titleBn: "নথির তথ্যের অমিল সমাধান", titleEn: "Document Mismatch Resolver", descriptionBn: "NID, পাসপোর্ট ও জন্মসনদের তথ্য সংশোধন", descriptionEn: "Correction steps for mismatched identity records", keywords: "mismatch correction inconsistent name date of birth passport nid birth certificate" },
   { id: "feature-rejection", page: "rejection-explainer", titleBn: "আবেদন বাতিলের কারণ ব্যাখ্যা", titleEn: "Rejection Reason Explainer", descriptionBn: "বাতিল বার্তা বুঝুন ও পরবর্তী ধাপ জানুন", descriptionEn: "Understand a rejection and see suggested next steps", keywords: "rejected declined refusal application reason next steps" },
-  { id: "feature-open-data", page: "open-data", titleBn: "ওপেন ডেটা ও ডেভেলপার API", titleEn: "Open Data Observatory & MCP", descriptionBn: "লাইভ বায়ু মান, SSE স্ট্রিম, CSV/JSON/MCP ও OpenAPI", descriptionEn: "Live AQI telemetry, SSE stream, multi-format exports & MCP server", keywords: "open data api mcp rss json csv yaml xml telemetry aqi webhook openapi" },
+  { id: "feature-doc-graph", page: "document-graph", titleBn: "নথি প্রস্তুতির ধাপ ও পূর্বশর্ত", titleEn: "Document Prerequisite Guide", descriptionBn: "কোন নথির আগে কোন নথি লাগবে তা দেখুন", descriptionEn: "See which documents are required before applying", keywords: "document prerequisite order birth nid passport license" },
 ];
 
 export default function JonogonApp({ initialPage = "home", initialServiceId }: { initialPage?: JonogonPage; initialServiceId?: string }) {
@@ -1331,7 +1330,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                 { id: "lost-document", label: t("হারানো নথি পুনরুদ্ধার", "Lost Document Recovery"), icon: RefreshCw, desc: t("NID, পাসপোর্ট, জন্মসনদ ও লাইসেন্স", "NID, passport, birth record, and licence") },
                 { id: "document-mismatch", label: t("নথির তথ্যের অমিল সমাধান", "Document Mismatch Resolver"), icon: CheckCircle2, desc: t("সঠিক তথ্য সংশোধনের ধাপ", "Steps to correct inconsistent records") },
                 { id: "rejection-explainer", label: t("আবেদন বাতিলের কারণ ব্যাখ্যা", "Rejection Reason Explainer"), icon: Search, desc: t("বাতিল বার্তা বুঝুন ও পরবর্তী ধাপ দেখুন", "Understand a rejection and next steps") },
-                { id: "open-data", label: t("ওপেন ডেটা ও ডেভেলপার API", "Open Data & MCP Observatory"), icon: Database, desc: t("লাইভ AQI, SSE, CSV/JSON ও MCP সার্ভার", "Live AQI, SSE, multi-format exports & MCP") },
+                { id: "document-graph", label: t("নথির পূর্বশর্ত ও ক্রম", "Document Prerequisite Guide"), icon: Route, desc: t("কোন নথির আগে কী লাগবে তা দেখুন", "See required documents in order") },
               ].map((item) => {
                 const IconComponent = item.icon;
                 const isItemActive = activePage === item.id;
@@ -1586,7 +1585,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
           </div>
         </div>
 
-        {/* Quick-Access Portal Navigation Ribbon */}
+        {/* Quick-Access Citizen Navigation Ribbon */}
         <nav
           aria-label={t("দ্রুত পোর্টাল নেভিগেশন", "Quick portal navigation")}
           className="border-t"
@@ -1596,12 +1595,12 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
             {[
               { id: "home", label: t("হোম", "Home"), onClick: () => navigateTo("home"), active: activePage === "home" },
               { id: "chat", label: t("AI সহায়ক", "AI Assistant"), onClick: () => openCitizenChat(), active: activePage === "chat" },
-              { id: "transport-info", label: t("যাতায়াত ম্যাপ", "Transit Map"), onClick: () => navigateTo("transport-info"), active: activePage === "transport-info" },
-              { id: "bazaar-watch", label: t("বাজার অ্যানালিটিক্স", "Bazaar Analytics"), onClick: () => navigateTo("bazaar-watch"), active: activePage === "bazaar-watch" },
-              { id: "doc-checker", label: t("নথি পরীক্ষক", "Doc Inspector"), onClick: () => navigateTo("doc-checker"), active: activePage === "doc-checker" },
-              { id: "scam-detector", label: t("স্ক্যাম গার্ড", "Scam Guard"), onClick: () => navigateTo("scam-detector"), active: activePage === "scam-detector" },
+              { id: "transport-info", label: t("যাতায়াত তথ্য", "Transport Info"), onClick: () => navigateTo("transport-info"), active: activePage === "transport-info" },
+              { id: "bazaar-watch", label: t("বাজার দর", "Bazaar Watch"), onClick: () => navigateTo("bazaar-watch"), active: activePage === "bazaar-watch" },
+              { id: "doc-checker", label: t("নথি পরীক্ষক", "Document Checker"), onClick: () => navigateTo("doc-checker"), active: activePage === "doc-checker" },
+              { id: "scam-detector", label: t("স্ক্যাম যাচাই", "Scam Guard"), onClick: () => navigateTo("scam-detector"), active: activePage === "scam-detector" },
               { id: "rumor-buster", label: t("গুজব যাচাই", "RumorBuster"), onClick: () => navigateTo("rumor-buster"), active: activePage === "rumor-buster" },
-              { id: "open-data", label: t("ওপেন ডেটা ও MCP", "Open Data & MCP"), onClick: () => navigateTo("open-data"), active: activePage === "open-data" },
+              { id: "document-graph", label: t("নথির ক্রম", "Document Path"), onClick: () => navigateTo("document-graph"), active: activePage === "document-graph" },
               { id: "govcopilot", label: "GovCopilot", onClick: () => navigateTo("govcopilot"), active: activePage === "govcopilot" },
             ].map((navItem) => (
               <button
@@ -1620,13 +1619,6 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                 {navItem.label}
               </button>
             ))}
-            <Link
-              href="/docs"
-              className="shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition hover:opacity-80"
-              style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)", color: "var(--primary-green)" }}
-            >
-              {t("টেকনিক্যাল ব্রিফ", "Tech Docs")}
-            </Link>
           </div>
         </nav>
       </header>
@@ -1683,13 +1675,6 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                     <p className="mt-3 text-[10px] leading-5" style={{ color: "var(--text-subtle)" }}>{t("লগইন ছাড়াই প্রশ্ন করতে পারবেন। ব্যক্তিগত পরিচয়পত্র নম্বর, OTP বা পাসওয়ার্ড লিখবেন না।", "You can ask without signing in. Do not enter personal ID numbers, OTPs, or passwords.")}</p>
                   </div>
                 </section>
-
-                <CivicIntelligenceBento
-                  lang={lang}
-                  darkMode={darkMode}
-                  reportCount={reports.length}
-                  onNavigate={(page) => navigateTo(page as JonogonPage)}
-                />
               </>
             )}
 
@@ -2376,7 +2361,12 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
               <BazaarWatchView lang={lang} darkMode={darkMode} />
             )}
 
-            {/* TAB CONTENT: 📊 Open Data, Live Telemetry, MCP & Developer APIs */}
+            {/* TAB CONTENT: 🔀 Document Prerequisite Guide */}
+            {activePage === "document-graph" && (
+              <DocumentGraphView lang={lang} />
+            )}
+
+            {/* TAB CONTENT: 📊 Open Data Observatory (dedicated route /open-data) */}
             {activePage === "open-data" && (
               <OpenDataObservatoryView lang={lang} darkMode={darkMode} />
             )}
@@ -2944,8 +2934,6 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                   );
                 })}
               </div>
-
-              <DocumentGraphView lang={lang} />
             </section>}
           </div>
         ) : (
@@ -3092,64 +3080,48 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
         )}
       </main>
 
-      {/* 🇧🇩 Official Multi-Column Digital Public Infrastructure Footer */}
-      <footer className="border-t py-8 mt-12" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)" }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 text-xs" style={{ color: "var(--text-muted)" }}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ backgroundColor: "var(--primary-green)" }} />
-                <span className="font-extrabold text-sm" style={{ color: "var(--text-main)" }}>{t("জনগণ (Jonogon)", "Jonogon (জনগণ)")}</span>
-              </div>
-              <p className="leading-relaxed">
-                {t("বাংলাদেশ ডিজিটাল নাগরিক সেবা নির্দেশিকা, লাইভ ওপেন ডেটা ও স্বচ্ছ প্রশাসন প্ল্যাটফর্ম।", "Bangladesh Digital Public Infrastructure for bilingual citizen guides, live analytics, and open civic data.")}
-              </p>
+      {/* 🇧🇩 Footer */}
+      <footer className="border-t py-6 mt-10" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)" }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          {/* Bottom Left: Jonogon inside glowing Bangladesh flag illustration + Your Go-To Service Station */}
+          <div className="flex flex-col items-center sm:items-start gap-1.5">
+            <div
+              className="relative inline-flex items-center justify-center rounded-xl px-5 py-2 overflow-hidden border border-emerald-400/50"
+              style={{
+                backgroundColor: "#006A4E",
+                boxShadow: "0 0 22px rgba(0, 106, 78, 0.45), inset 0 0 12px rgba(255, 255, 255, 0.12)",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-[38%] top-1/2 -translate-x-1/2 -translate-y-1/2 h-9 w-9 rounded-full"
+                style={{
+                  backgroundColor: "#F42A41",
+                  boxShadow: "0 0 16px rgba(244, 42, 65, 0.75)",
+                }}
+              />
+              <span className="relative z-10 text-sm font-extrabold tracking-wide text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
+                Jonogon
+              </span>
             </div>
-
-            <div className="space-y-2">
-              <h4 className="font-bold uppercase tracking-wider text-[10px]" style={{ color: "var(--text-main)" }}>
-                {t("নাগরিক সেবা ও যাচাই", "Citizen Tools")}
-              </h4>
-              <ul className="space-y-1.5">
-                <li><button type="button" onClick={() => openCitizenChat()} className="hover:underline">{t("বাইলিঙ্গুয়াল AI সহায়ক (RAG)", "Bilingual AI Assistant (RAG)")}</button></li>
-                <li><button type="button" onClick={() => navigateTo("doc-checker")} className="hover:underline">{t("নথি ও ফরম্যাট পরীক্ষক", "Document & Format Inspector")}</button></li>
-                <li><button type="button" onClick={() => navigateTo("scam-detector")} className="hover:underline">{t("স্ক্যাম ও .gov.bd গার্ড", "Scam & .gov.bd Guard")}</button></li>
-                <li><button type="button" onClick={() => navigateTo("bazaar-watch")} className="hover:underline">{t("বাজার অ্যানোমালি ও পূর্বাভাস", "Bazaar Anomaly & Forecast")}</button></li>
-              </ul>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="font-bold uppercase tracking-wider text-[10px]" style={{ color: "var(--text-main)" }}>
-                {t("ওপেন ডেটা ও ডেভেলপার API", "Open Data & APIs")}
-              </h4>
-              <ul className="space-y-1.5 font-mono text-[11px]">
-                <li><Link href="/open-data" className="hover:underline inline-flex items-center gap-1 font-sans text-xs"><Database className="h-3 w-3" /> {t("ওপেন ডেটা অবজারভেটরি", "Open Data Observatory")}</Link></li>
-                <li><a href="/api/openapi.json" target="_blank" rel="noopener noreferrer" className="hover:underline">/api/openapi.json (OpenAPI 3.1)</a></li>
-                <li><a href="/api/mcp" target="_blank" rel="noopener noreferrer" className="hover:underline">/api/mcp (MCP JSON-RPC)</a></li>
-                <li><a href="/api/feed.xml" target="_blank" rel="noopener noreferrer" className="hover:underline">/api/feed.xml (RSS 2.0)</a></li>
-              </ul>
-            </div>
-
-            <div className="space-y-2">
-              <h4 className="font-bold uppercase tracking-wider text-[10px]" style={{ color: "var(--text-main)" }}>
-                {t("জাতীয় জরুরি হেল্পলাইন", "National Helplines")}
-              </h4>
-              <div className="flex flex-wrap gap-1.5">
-                <a href="tel:999" className="px-2 py-1 rounded-lg border font-bold text-red-600" style={{ borderColor: "var(--border-color)" }}>999</a>
-                <a href="tel:333" className="px-2 py-1 rounded-lg border font-bold" style={{ borderColor: "var(--border-color)", color: "var(--primary-green)" }}>333</a>
-                <a href="tel:106" className="px-2 py-1 rounded-lg border font-bold text-amber-600" style={{ borderColor: "var(--border-color)" }}>106</a>
-                <a href="tel:16121" className="px-2 py-1 rounded-lg border font-bold" style={{ borderColor: "var(--border-color)", color: "var(--text-main)" }}>16121</a>
-              </div>
-              <Link href="/docs" className="inline-flex items-center gap-1.5 pt-1 font-semibold hover:text-[var(--primary-green)]">
-                <span>{t("প্রকল্প ও প্রযুক্তিগত নথি", "Project & technical brief")}</span>
-                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-              </Link>
-            </div>
+            <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+              Your Go-To Service Station
+            </span>
           </div>
 
-          <div className="border-t pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px]" style={{ borderColor: "var(--border-subtle)" }}>
-            <span>{t("স্বয়ংক্রিয় PII সুরক্ষা, Zod স্কিমা ভ্যালিডেশন ও ওপেন-সোর্স স্ট্যাক দ্বারা চালিত।", "Powered by automated PII redaction, Zod schema validation, Chart.js, Leaflet.js, and Cloudflare Workers AI.")}</span>
-            <span className="font-semibold">Jonogon DPI v2.4</span>
+          {/* Bottom Right: Government's Right Hand is now [Active] */}
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 text-xs sm:text-sm font-semibold" style={{ color: "var(--text-main)" }}>
+            <span>Government&apos;s Right Hand is now</span>
+            <span
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/70 px-3 py-1 text-xs font-extrabold tracking-wide text-white"
+              style={{
+                background: "linear-gradient(135deg, #059669 0%, #10B981 100%)",
+                boxShadow: "0 0 18px rgba(16, 185, 129, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.3)",
+              }}
+            >
+              <span className="h-2 w-2 rounded-full bg-white animate-pulse shadow-[0_0_6px_#ffffff]" />
+              Active
+            </span>
           </div>
         </div>
       </footer>

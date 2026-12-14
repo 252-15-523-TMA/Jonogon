@@ -144,11 +144,11 @@ export default function CivicAnalyticsDashboard({
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4" style={{ color: "var(--primary-green)" }} />
             <h3 className="text-sm font-bold" style={{ color: "var(--text-main)" }}>
-              {t("K-Means ভৌগোলিক হটস্পট ক্লাস্টারিং", "K-Means Spatial Hotspot Clustering")}
+              {t("এলাকাভিত্তিক ঝুঁকিপূর্ণ হটস্পট", "Priority Area Hazard Clusters")}
             </h3>
           </div>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded border" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
-            k={clusters.length}
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded border" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
+            {t(`${clusters.length}টি এলাকা`, `${clusters.length} zones`)}
           </span>
         </div>
 
@@ -171,7 +171,7 @@ export default function CivicAnalyticsDashboard({
                 {t("প্রধান ধরন:", "Dominant:")} {t(cluster.dominantCategoryBn, cluster.dominantCategoryEn)} ({cluster.count})
               </div>
               <div className="text-[10px] font-mono" style={{ color: "var(--text-subtle)" }}>
-                Centroid: {cluster.centroidLat}, {cluster.centroidLng}
+                {t("অবস্থান:", "Area:")} {cluster.centroidLat}, {cluster.centroidLng}
               </div>
             </div>
           ))}

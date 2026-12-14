@@ -63,7 +63,7 @@ export default function BazaarWatchView({ lang, darkMode }: { lang: "bn" | "en";
           fill: true,
         },
         {
-          label: t("৭-দিনের পূর্বাভাস (OLS)", "7-Day OLS Forecast"),
+          label: t("৭-দিনের পূর্বাভাস", "7-Day Forecast"),
           data: forecastSeries,
           borderColor: "#EA580C",
           borderDash: [6, 4],
@@ -125,13 +125,13 @@ export default function BazaarWatchView({ lang, darkMode }: { lang: "bn" | "en";
           <div>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold mb-1.5" style={{ backgroundColor: "var(--primary-green-light)", color: "var(--primary-green)" }}>
               <TrendingUp className="w-3.5 h-3.5" />
-              {t("পরিসংখ্যানগত মূল্য অ্যানোমালি ও পূর্বাভাস ইঞ্জিন", "Z-Score Anomaly Detection & 7-Day Forecast")}
+              {t("দৈনিক বাজার দর পর্যবেক্ষণ ও পূর্বাভাস", "Market Price Watch & 7-Day Forecast")}
             </span>
             <h3 className="text-lg sm:text-xl font-bold" style={{ color: "var(--text-main)" }}>
               {t("দৈনিক বাজার দর ও টিসিবি তুলনামূলক মনিটর", "Essential Commodity Price Watch & TCB Analytics")}
             </h3>
             <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
-              {t("১৪ দিনের বাজার তথ্যের Z-Score বিশ্লেষণ ও ৭ দিনের লিনিয়ার রিগ্রেশন পূর্বাভাস", "14-day rolling Z-score anomaly flags and OLS linear trend forecasting against TCB benchmarks")}
+              {t("গত ১৪ দিনের বাজার দরের প্রবণতা ও আগামী ৭ দিনের সম্ভাব্য দর পর্যালোচনা", "14-day retail trend monitoring and 7-day price projection against TCB fair benchmarks")}
             </p>
           </div>
 
@@ -171,26 +171,26 @@ export default function BazaarWatchView({ lang, darkMode }: { lang: "bn" | "en";
             <div className="text-[10px]" style={{ color: "var(--text-subtle)" }}>{t(`মিডিয়ান: +${spreadStats.median}%`, `Median: +${spreadStats.median}%`)}</div>
           </div>
           <div className="p-3.5 rounded-xl border" style={{ backgroundColor: "var(--background)", borderColor: "var(--border-color)" }}>
-            <div className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>{t("অ্যানোমালি সতর্কতা (Z≥1.0)", "Z-Score Flagged Items")}</div>
+            <div className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>{t("অস্বাভাবিক মূল্যবৃদ্ধি", "Price Spike Alerts")}</div>
             <div className="text-lg font-extrabold mt-0.5" style={{ color: anomalyCount > 0 ? "var(--alert-red)" : "var(--primary-green)" }}>
               {anomalyCount} / {enriched.length}
             </div>
-            <div className="text-[10px]" style={{ color: "var(--text-subtle)" }}>{t("স্বয়ংক্রিয় পরিসংখ্যান সতর্কতা", "Statistical outlier detection")}</div>
+            <div className="text-[10px]" style={{ color: "var(--text-subtle)" }}>{t("স্বয়ংক্রিয় বাজার সতর্কতা", "Elevated retail variance")}</div>
           </div>
           <div className="p-3.5 rounded-xl border" style={{ backgroundColor: "var(--background)", borderColor: "var(--border-color)" }}>
-            <div className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>{t("নির্বাচিত পণ্যের Z-Score", "Selected Item Z-Score")}</div>
+            <div className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>{t("নির্বাচিত পণ্যের ওঠানামা", "Selected Price Variance")}</div>
             <div className="text-lg font-extrabold mt-0.5" style={{ color: selected.anomaly.severity === "anomaly" ? "var(--alert-red)" : "var(--primary-green)" }}>
-              {selected.anomaly.zScore > 0 ? `+${selected.anomaly.zScore}σ` : `${selected.anomaly.zScore}σ`}
+              {selected.anomaly.severity === "anomaly" ? t("উচ্চ বৃদ্ধি", "High Spike") : selected.anomaly.severity === "elevated" ? t("সামান্য বেশি", "Elevated") : t("স্বাভাবিক", "Normal")}
             </div>
             <div className="text-[10px]" style={{ color: "var(--text-subtle)" }}>{t(`১৪ দিনের পরিবর্তন: +${selected.anomaly.pctChange14d}%`, `14d change: +${selected.anomaly.pctChange14d}%`)}</div>
           </div>
           <div className="p-3.5 rounded-xl border" style={{ backgroundColor: "var(--background)", borderColor: "var(--border-color)" }}>
-            <div className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>{t("৭-দিন পর অনুমিত দর", "Day +7 OLS Forecast")}</div>
+            <div className="text-[11px] font-semibold" style={{ color: "var(--text-muted)" }}>{t("৭-দিন পর সম্ভাব্য দর", "Projected 7-Day Price")}</div>
             <div className="text-lg font-extrabold mt-0.5 text-orange-600 dark:text-orange-400">
               {selected.forecast.predicted7d[6]} ৳
             </div>
             <div className="text-[10px]" style={{ color: "var(--text-subtle)" }}>
-              R² = {selected.forecast.rSquared} ({selected.forecast.slopePerDay >= 0 ? "+" : ""}{selected.forecast.slopePerDay} ৳/d)
+              {t(`দৈনিক প্রবণতা: ${selected.forecast.slopePerDay >= 0 ? "+" : ""}${selected.forecast.slopePerDay} ৳/দিন`, `Daily trend: ${selected.forecast.slopePerDay >= 0 ? "+" : ""}${selected.forecast.slopePerDay} ৳/day`)}
             </div>
           </div>
         </div>
@@ -261,7 +261,7 @@ export default function BazaarWatchView({ lang, darkMode }: { lang: "bn" | "en";
                 <th className="py-2.5 px-3 font-semibold">{t("টিসিবি দর", "TCB Rate")}</th>
                 <th className="py-2.5 px-3 font-semibold">{t("খুচরা বাজার", "Retail Market")}</th>
                 <th className="py-2.5 px-3 font-semibold">{t("ব্যবধান", "Spread")}</th>
-                <th className="py-2.5 px-3 font-semibold">{t("Z-Score ও পূর্বাভাস", "Z-Score & 7d Forecast")}</th>
+                <th className="py-2.5 px-3 font-semibold">{t("অবস্থা ও পূর্বাভাস", "Trend & 7d Forecast")}</th>
               </tr>
             </thead>
             <tbody className="divide-y" style={{ borderColor: "var(--border-color)" }}>
@@ -299,7 +299,9 @@ export default function BazaarWatchView({ lang, darkMode }: { lang: "bn" | "en";
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-1.5">
                         {row.anomaly.severity === "anomaly" && <AlertTriangle className="w-3.5 h-3.5 text-red-500" />}
-                        <span className="font-mono font-semibold">Z={row.anomaly.zScore}</span>
+                        <span className="font-semibold">
+                          {row.anomaly.severity === "anomaly" ? t("সতর্কতা", "Spike") : row.anomaly.severity === "elevated" ? t("বাড়তি", "Rising") : t("স্বাভাবিক", "Normal")}
+                        </span>
                         <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>
                           → {row.forecast.predicted7d[6]} ৳
                         </span>

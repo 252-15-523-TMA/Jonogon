@@ -221,12 +221,12 @@ export default function DocumentCheckerView({ lang }: { lang: "bn" | "en" }) {
         </span>
         <div>
           <h3 className="text-base sm:text-lg font-bold" style={{ color: "var(--text-main)" }}>
-            {t("ডকুমেন্ট স্পষ্টতা, ফরম্যাট ও প্রি-সাবমিশন পরীক্ষক", "Real Document Quality, Format & Readiness Checker")}
+            {t("নথি স্পষ্টতা ও প্রি-সাবমিশন পরীক্ষক", "Document Quality & Readiness Checker")}
           </h3>
           <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
             {t(
-              "ছবির ঝাপসা ভাব (Laplacian Blur), উজ্জ্বলতা, PDF হেডার এবং CSV/JSON/YAML/XML ফরম্যাট ও গোপনীয়তা স্থানীয়ভাবে পরীক্ষা করুন।",
-              "Inspect image blur & resolution via Canvas, validate PDF headers/pages, parse CSV/JSON/YAML/XML bulk files, and scrub PII locally."
+              "সরকারি পোর্টালে জমা দেওয়ার আগে ছবির স্পষ্টতা, উজ্জ্বলতা, PDF বা তথ্য ফাইল ঠিক আছে কি না পরীক্ষা করুন।",
+              "Verify photo sharpness, lighting, PDF readability, or structured document readiness before submitting to any official portal."
             )}
           </p>
         </div>
@@ -326,7 +326,7 @@ export default function DocumentCheckerView({ lang }: { lang: "bn" | "en" }) {
                 <div className="font-bold">{imageMetrics.width}×{imageMetrics.height}</div>
               </div>
               <div className="p-2.5 rounded-lg border" style={{ backgroundColor: "var(--background)", borderColor: "var(--border-color)" }}>
-                <div className="text-[10px]" style={{ color: "var(--text-muted)" }}>{t("স্পষ্টতা (Blur)", "Sharpness")}</div>
+                <div className="text-[10px]" style={{ color: "var(--text-muted)" }}>{t("ছবির স্পষ্টতা", "Sharpness")}</div>
                 <div className="font-bold">{imageMetrics.sharpnessScore}/100</div>
               </div>
               <div className="p-2.5 rounded-lg border" style={{ backgroundColor: "var(--background)", borderColor: "var(--border-color)" }}>
@@ -368,7 +368,7 @@ export default function DocumentCheckerView({ lang }: { lang: "bn" | "en" }) {
             </>
           )}
           <div className="p-2.5 rounded-lg border" style={{ backgroundColor: "var(--background)", borderColor: "var(--border-color)" }}>
-            <div className="text-[10px]" style={{ color: "var(--text-muted)" }}>{t("PII মাস্কিং", "PII Masked")}</div>
+            <div className="text-[10px]" style={{ color: "var(--text-muted)" }}>{t("ব্যক্তিগত তথ্য সুরক্ষা", "Privacy Hidden")}</div>
             <div className="font-bold" style={{ color: localPiiCount > 0 ? "var(--alert-red)" : "var(--primary-green)" }}>
               {localPiiCount}
             </div>
@@ -402,7 +402,7 @@ export default function DocumentCheckerView({ lang }: { lang: "bn" | "en" }) {
           {result.aiAdviceEn && (
             <div className="p-2.5 rounded-lg border" style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-color)" }}>
               <div className="font-bold mb-1" style={{ color: "var(--primary-green)" }}>
-                {t("AI পর্যালোচনা (PII-মুক্ত):", "AI Readiness Review (PII-Redacted):")}
+                {t("সংশ্লিষ্ট পরামর্শ:", "Submission Advice:")}
               </div>
               <p style={{ color: "var(--text-main)" }}>{t(result.aiAdviceBn ?? result.aiAdviceEn, result.aiAdviceEn)}</p>
             </div>

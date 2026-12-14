@@ -3086,21 +3086,15 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
           {/* Bottom Left: Jonogon inside glowing Bangladesh flag illustration + Your Go-To Service Station */}
           <div className="flex flex-col items-center sm:items-start gap-1.5">
             <div
-              className="relative inline-flex items-center justify-center rounded-xl px-5 py-2 overflow-hidden border border-emerald-400/50"
-              style={{
-                backgroundColor: "#006A4E",
-                boxShadow: "0 0 22px rgba(0, 106, 78, 0.45), inset 0 0 12px rgba(255, 255, 255, 0.12)",
-              }}
+              className="bd-flag-glow relative inline-flex items-center justify-center rounded-xl px-6 py-2.5 overflow-hidden border-2 border-emerald-400"
+              style={{ backgroundColor: "#006A4E" }}
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute left-[38%] top-1/2 -translate-x-1/2 -translate-y-1/2 h-9 w-9 rounded-full"
-                style={{
-                  backgroundColor: "#F42A41",
-                  boxShadow: "0 0 16px rgba(244, 42, 65, 0.75)",
-                }}
+                className="bd-flag-sun-glow pointer-events-none absolute left-[40%] top-1/2 h-9 w-9 rounded-full"
+                style={{ backgroundColor: "#F42A41" }}
               />
-              <span className="relative z-10 text-sm font-extrabold tracking-wide text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.65)]">
+              <span className="relative z-10 text-sm font-extrabold tracking-wide text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]">
                 Jonogon
               </span>
             </div>
@@ -3113,11 +3107,8 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
           <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 text-xs sm:text-sm font-semibold" style={{ color: "var(--text-main)" }}>
             <span>Government&apos;s Right Hand is now</span>
             <span
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/70 px-3 py-1 text-xs font-extrabold tracking-wide text-white"
-              style={{
-                background: "linear-gradient(135deg, #059669 0%, #10B981 100%)",
-                boxShadow: "0 0 18px rgba(16, 185, 129, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.3)",
-              }}
+              className="active-badge-glow inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/80 px-3 py-1 text-xs font-extrabold tracking-wide text-white"
+              style={{ background: "linear-gradient(135deg, #059669 0%, #10B981 100%)" }}
             >
               <span className="h-2 w-2 rounded-full bg-white animate-pulse shadow-[0_0_6px_#ffffff]" />
               Active

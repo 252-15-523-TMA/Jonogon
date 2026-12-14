@@ -75,6 +75,54 @@ input, select, textarea, button {
   .service-feature-card {
     transition-duration: 0ms;
   }
+  .bd-flag-glow,
+  .bd-flag-sun-glow,
+  .active-badge-glow {
+    animation: none !important;
+  }
+}
+
+@keyframes bdFlagGreenGlow {
+  0%, 100% {
+    border-color: #10B981;
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.55), 0 0 24px rgba(0, 106, 78, 0.4), inset 0 0 10px rgba(52, 211, 153, 0.2);
+  }
+  50% {
+    border-color: #6EE7B7;
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.9), 0 0 42px rgba(0, 106, 78, 0.65), inset 0 0 16px rgba(110, 231, 183, 0.35);
+  }
+}
+
+@keyframes bdFlagRedGlow {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    box-shadow: 0 0 12px rgba(244, 42, 65, 0.75), 0 0 20px rgba(244, 42, 65, 0.45);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.07);
+    box-shadow: 0 0 22px rgba(244, 42, 65, 1), 0 0 36px rgba(239, 68, 68, 0.85);
+  }
+}
+
+@keyframes activeBadgeGlow {
+  0%, 100% {
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 26px rgba(16, 185, 129, 0.9), 0 0 40px rgba(5, 150, 105, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+}
+
+.bd-flag-glow {
+  animation: bdFlagGreenGlow 2.8s ease-in-out infinite;
+}
+
+.bd-flag-sun-glow {
+  animation: bdFlagRedGlow 2.8s ease-in-out infinite;
+}
+
+.active-badge-glow {
+  animation: activeBadgeGlow 2.4s ease-in-out infinite;
 }
 
 .citizen-service-faq-summary::-webkit-details-marker {

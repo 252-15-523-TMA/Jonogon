@@ -7,7 +7,8 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { useCitizenVoiceInput } from "./useCitizenVoiceInput";
 
 type Language = "bn" | "en";
-type Message = { id: string; role: "user" | "assistant"; text: string; createdAt: number };
+type Citation = { id: string; titleEn: string; titleBn: string; url: string; score: number; method: string };
+type Message = { id: string; role: "user" | "assistant"; text: string; createdAt: number; citations?: Citation[]; piiRedacted?: number };
 type Conversation = { id: string; title: string; messages: Message[]; updatedAt: number };
 type Account = { id: string; email: string };
 
@@ -296,7 +297,7 @@ export default function CitizenAIChat({ lang, nickname }: { lang: Language; nick
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: nextMessages.slice(-16).map(({ role, text: content }) => ({ role, content })) }),
       });
-      const payload = await response.json().catch(() => ({})) as { text?: string; code?: string };
+      const payload = await response.json().catch(() => ({})) as { text?: string; code?: string; citations?: Citation[]; piiRedacted?: number };
       if (!response.ok || !payload.text) {
         if (payload.code === "not_configured") throw new Error(translate(lang, "Cloudflare Workers AI এখনো সাইটে সেট করা হয়নি। সাইট মালিককে Cloudflare account ID ও Workers AI API token নিরাপদে যোগ করতে হবে।", "Cloudflare Workers AI is not configured yet. The site owner needs to add the Cloudflare account ID and Workers AI API token securely."));
         if (payload.code === "rate_limited") throw new Error(translate(lang, "এই নেটওয়ার্ক থেকে অনেক বার্তা পাঠানো হয়েছে। এক মিনিট পরে আবার চেষ্টা করুন।", "Too many messages came from this network. Please wait about a minute and try again."));
@@ -309,7 +310,7 @@ export default function CitizenAIChat({ lang, nickname }: { lang: Language; nick
         if (response.status === 429) throw new Error(translate(lang, "অনেক অনুরোধ এসেছে। একটু পরে আবার চেষ্টা করুন।", "Too many requests. Please try again shortly."));
         throw new Error(translate(lang, "উত্তর পাওয়া যায়নি। আবার চেষ্টা করুন।", "No answer was received. Please try again."));
       }
-      const assistantMessage: Message = { id: newId(), role: "assistant", text: payload.text, createdAt: Date.now() };
+      const assistantMessage: Message = { id: newId(), role: "assistant", text: payload.text, createdAt: Date.now(), citations: payload.citations, piiRedacted: payload.piiRedacted };
       setConversations((items) => {
         const current = items.find((item) => item.id === conversationId);
         if (!current) return items;
@@ -399,6 +400,21 @@ export default function CitizenAIChat({ lang, nickname }: { lang: Language; nick
                 <div className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md text-white" : "rounded-bl-md border"}`} style={message.role === "user" ? { backgroundColor: "var(--primary-green)" } : { borderColor: "var(--border-color)", backgroundColor: "var(--background)", color: "var(--text-main)" }}>
                   {message.role === "assistant" && <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide" style={{ color: "var(--primary-green)" }}><Landmark className="h-3.5 w-3.5" />{translate(lang, "নাগরিক সেবা সহায়ক", "Citizen Service Guide")}</span>}
                   <MessageText text={message.text} />
+                  {message.role === "assistant" && Boolean(message.piiRedacted && message.piiRedacted > 0) && (
+                    <div className="mt-2 rounded-lg border px-2 py-1 text-[10px] font-semibold" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)", color: "var(--primary-green)" }}>
+                      {translate(lang, `গোপনীয়তা সুরক্ষা: পাঠানোর আগে ${message.piiRedacted}টি ব্যক্তিগত নম্বর/তথ্য স্বয়ংক্রিয়ভাবে মাস্ক করা হয়েছে।`, `Privacy Guard: ${message.piiRedacted} personal identifier(s) auto-masked before AI inference.`)}
+                    </div>
+                  )}
+                  {message.role === "assistant" && message.citations && message.citations.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5 border-t pt-2" style={{ borderColor: "var(--border-color)" }}>
+                      <span className="text-[10px] font-bold uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>{translate(lang, "যাচাইকৃত উৎস:", "Grounded Sources:")}</span>
+                      {message.citations.map((cite) => (
+                        <a key={cite.id} href={cite.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold hover:opacity-80" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)", color: "var(--primary-green)" }}>
+                          {translate(lang, cite.titleBn, cite.titleEn)} ↗
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )) : (

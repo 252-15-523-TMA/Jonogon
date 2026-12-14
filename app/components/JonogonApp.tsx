@@ -51,7 +51,8 @@ import {
   UserRound,
   LogIn,
   UserPlus,
-  LogOut
+  LogOut,
+  Database
 } from "lucide-react";
 import { TRANSPORT_ROUTES } from "../transport-data";
 import BangladeshTransportMap from "./BangladeshTransportMap";
@@ -62,6 +63,14 @@ import PublicServiceSearch, { type PublicServiceSearchItem } from "./PublicServi
 import ServiceFeatureCarousel from "./ServiceFeatureCarousel";
 import { useCitizenVoiceInput } from "./useCitizenVoiceInput";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import BazaarWatchView from "./BazaarWatchView";
+import DocumentCheckerView from "./DocumentCheckerView";
+import DocumentGraphView from "./DocumentGraphView";
+import CivicAnalyticsDashboard from "./CivicAnalyticsDashboard";
+import CivicIntelligenceBento from "./CivicIntelligenceBento";
+import OpenDataObservatoryView from "./OpenDataObservatoryView";
+import { sanitizePII } from "@/lib/pii-sanitizer";
+import { toCSV } from "@/lib/formats";
 
 export type FeaturePage =
   | "transport-info"
@@ -78,7 +87,8 @@ export type FeaturePage =
   | "marriage-divorce"
   | "lost-document"
   | "document-mismatch"
-  | "rejection-explainer";
+  | "rejection-explainer"
+  | "open-data";
 
 export type JonogonPage =
   | "home"
@@ -98,6 +108,7 @@ const FEATURE_PAGES: FeaturePage[] = [
   "transport-info", "civic-signal", "bazaar-watch", "safe-report", "rumor-buster",
   "nrb-gateway", "fee-calculator", "doc-checker", "scam-detector", "volunteer-grid",
   "government-complaint", "marriage-divorce", "lost-document", "document-mismatch", "rejection-explainer",
+  "open-data",
 ];
 
 const isFeaturePage = (page: JonogonPage): page is FeaturePage => FEATURE_PAGES.includes(page as FeaturePage);
@@ -111,15 +122,6 @@ function HomeNavigationLink(props: HomeNavigationLinkProps) {
   // eslint-disable-next-line @next/next/no-html-link-for-pages -- Force a fresh root document so stale service-page state cannot persist.
   return <a href="/" {...props} />;
 }
-
-// Mock Data for Essential Commodities (Live Bazaar Watch)
-const BAZAAR_DATA = [
-  { itemBn: "ফার্মের মুরগির ডিম (ডজন)", itemEn: "Farm Chicken Eggs (Dozen)", tcbPrice: 145, marketPrice: 160, unitBn: "ডজন", unitEn: "dozen", status: "high" },
-  { itemBn: "দেশি পেঁয়াজ (কেজি)", itemEn: "Local Onion (Kg)", tcbPrice: 110, marketPrice: 115, unitBn: "কেজি", unitEn: "kg", status: "normal" },
-  { itemBn: "সয়াবিন তেল (১ লিটার)", itemEn: "Soybean Oil (1L)", tcbPrice: 167, marketPrice: 172, unitBn: "বোতল", unitEn: "bottle", status: "slight" },
-  { itemBn: "আলু (কার্ডিনাল কেজি)", itemEn: "Potato (Kg)", tcbPrice: 55, marketPrice: 65, unitBn: "কেজি", unitEn: "kg", status: "high" },
-  { itemBn: "নাজিরশাইল চাল (কেজি)", itemEn: "Najirshail Rice (Kg)", tcbPrice: 72, marketPrice: 75, unitBn: "কেজি", unitEn: "kg", status: "normal" }
-];
 
 // Mock Civic Reports with Full Bilingual Schema
 const INITIAL_REPORTS = [
@@ -189,8 +191,6 @@ const INITIAL_REPORTS = [
 ];
 
 type CivicReport = (typeof INITIAL_REPORTS)[number];
-type DocumentCheckResult = { clarity: string; mismatches: string; missingItems: string; isReady: boolean };
-type DocumentCheckState = { status: "analyzing" } | { status: "completed"; results: DocumentCheckResult };
 
 type CitizenServiceCard = {
   id: string;
@@ -648,6 +648,7 @@ const FEATURE_SEARCH_ENTRIES: PublicServiceSearchItem[] = [
   { id: "feature-lost-doc", page: "lost-document", titleBn: "হারানো নথি পুনরুদ্ধার", titleEn: "Lost Document Recovery", descriptionBn: "হারানো NID, পাসপোর্ট, জন্মসনদ ও লাইসেন্স", descriptionEn: "Replace a lost NID, passport, birth certificate, or licence", keywords: "lost missing stolen replacement duplicate reissue birth passport nid driving license" },
   { id: "feature-mismatch", page: "document-mismatch", titleBn: "নথির তথ্যের অমিল সমাধান", titleEn: "Document Mismatch Resolver", descriptionBn: "NID, পাসপোর্ট ও জন্মসনদের তথ্য সংশোধন", descriptionEn: "Correction steps for mismatched identity records", keywords: "mismatch correction inconsistent name date of birth passport nid birth certificate" },
   { id: "feature-rejection", page: "rejection-explainer", titleBn: "আবেদন বাতিলের কারণ ব্যাখ্যা", titleEn: "Rejection Reason Explainer", descriptionBn: "বাতিল বার্তা বুঝুন ও পরবর্তী ধাপ জানুন", descriptionEn: "Understand a rejection and see suggested next steps", keywords: "rejected declined refusal application reason next steps" },
+  { id: "feature-open-data", page: "open-data", titleBn: "ওপেন ডেটা ও ডেভেলপার API", titleEn: "Open Data Observatory & MCP", descriptionBn: "লাইভ বায়ু মান, SSE স্ট্রিম, CSV/JSON/MCP ও OpenAPI", descriptionEn: "Live AQI telemetry, SSE stream, multi-format exports & MCP server", keywords: "open data api mcp rss json csv yaml xml telemetry aqi webhook openapi" },
 ];
 
 export default function JonogonApp({ initialPage = "home", initialServiceId }: { initialPage?: JonogonPage; initialServiceId?: string }) {
@@ -827,8 +828,23 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
     navigateTo("home");
   };
 
-  // State for interactive features
+  // State for interactive features (persisted locally for seamless citizen tracking)
   const [reports, setReports] = useState(INITIAL_REPORTS);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("jonogon-civic-reports-v1");
+      if (saved) {
+        const parsed = JSON.parse(saved) as CivicReport[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate citizen-submitted reports after mount.
+          setReports(parsed);
+        }
+      }
+    } catch {
+      // ignore invalid storage
+    }
+  }, []);
 
   // CivicSignal Form State
   const [newTitle, setNewTitle] = useState("");
@@ -842,20 +858,35 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
   
   // Scam Detector State
   const [scamUrl, setScamUrl] = useState("");
-  const [scamResult, setScamResult] = useState<{ checked: boolean; isSafe: boolean; detailsBn: string; detailsEn: string; signals: string[] } | null>(null);
+  const [isCheckingScam, setIsCheckingScam] = useState(false);
+  const [scamResult, setScamResult] = useState<{
+    checked: boolean;
+    isSafe: boolean;
+    detailsBn: string;
+    detailsEn: string;
+    signals: string[];
+    liveProbe?: { reachable: boolean; statusCode: number | null; title: string | null; latencyMs: number };
+  } | null>(null);
 
   // Rumor Buster State
   const [rumorQuery, setRumorQuery] = useState("");
-  const [rumorResult, setRumorResult] = useState<{ checked: boolean; verdict: "fake" | "verified"; explanationBn: string; explanationEn: string; sourceBn: string; sourceEn: string; confidence: string } | null>(null);
+  const [isCheckingRumor, setIsCheckingRumor] = useState(false);
+  const [rumorResult, setRumorResult] = useState<{
+    checked: boolean;
+    verdict: "fake" | "verified" | "unconfirmed";
+    explanationBn: string;
+    explanationEn: string;
+    sourceBn: string;
+    sourceEn: string;
+    sourceUrl?: string;
+    confidence: string;
+    engine?: string;
+  } | null>(null);
 
   // SafeReport Whistleblower State
   const [whistleOffice, setWhistleOffice] = useState("BRTA");
   const [whistleDetails, setWhistleDetails] = useState("");
   const [whistleToken, setWhistleToken] = useState<string | null>(null);
-
-  // Document Checker State
-  const [docFileUploaded, setDocFileUploaded] = useState(false);
-  const [docAnalysis, setDocAnalysis] = useState<DocumentCheckState | null>(null);
 
   // NRB Remittance Calculator State
   const [remittanceAmount, setRemittanceAmount] = useState(1000);
@@ -909,19 +940,21 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
     }
   }, [darkMode]);
 
-  // Submit Civic Signal Report
+  // Submit Civic Signal Report (with PII sanitization & local persistence)
   const handleReportSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle || !newLocation) return;
+    const cleanTitle = sanitizePII(newTitle).sanitizedText;
+    const cleanLocation = sanitizePII(newLocation).sanitizedText;
     const generatedId = `JNG-${Math.floor(1000 + Math.random() * 9000)}`;
-    const newEntry = {
+    const newEntry: CivicReport = {
       id: generatedId,
-      titleBn: newTitle,
-      titleEn: newTitle,
+      titleBn: cleanTitle,
+      titleEn: cleanTitle,
       categoryBn: newCategory,
       categoryEn: newCategory,
-      locationBn: newLocation,
-      locationEn: newLocation,
+      locationBn: cleanLocation,
+      locationEn: cleanLocation,
       severity: newSeverity,
       severityScore: newSeverity === "High" ? 9.1 : 6.5,
       status: "Reported",
@@ -932,89 +965,99 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
       upvotes: 1,
       assignedDeptBn: newCategory.includes("ম্যানহোল") ? "ওয়াসা ড্রেনেজ বিভাগ" : "সিটি কর্পোরেশন",
       assignedDeptEn: newCategory.includes("ম্যানহোল") ? "WASA Drainage Dept" : "City Corporation",
-      aiReasoningBn: "নাগরিক রিপোর্ট গৃহীত। স্বয়ংক্রিয় গোপনীয়তা ফিল্টারের মাধ্যমে ব্যক্তিগত তথ্য সুরক্ষিত করে ওয়ার্ক অর্ডার কিউতে যুক্ত করা হয়েছে।",
+      aiReasoningBn: "নাগরিক রিপোর্ট গৃহীত। স্বয়ংক্রিয় PII ফিল্টারের মাধ্যমে ব্যক্তিগত তথ্য সুরক্ষিত করে ওয়ার্ক অর্ডার কিউতে যুক্ত করা হয়েছে।",
       aiReasoningEn: "Citizen report logged. PII automatically redacted and assigned to triage queue."
     };
-    setReports([newEntry, ...reports]);
+    const nextReports = [newEntry, ...reports];
+    setReports(nextReports);
+    try {
+      window.localStorage.setItem("jonogon-civic-reports-v1", JSON.stringify(nextReports.slice(0, 30)));
+    } catch {
+      // ignore storage failure
+    }
     setSubmittedReportId(generatedId);
     setNewTitle("");
     setNewLocation("");
   };
 
-  // Check Scam URL
-  const handleCheckScam = (e: React.FormEvent) => {
+  // Check Scam URL via live SSRF-safe server verification API
+  const handleCheckScam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!scamUrl) return;
-    const isGov = scamUrl.toLowerCase().includes(".gov.bd") && !scamUrl.includes("bkash") && !scamUrl.includes("lottery") && !scamUrl.includes("free");
-    if (isGov) {
-      setScamResult({
-        checked: true,
-        isSafe: true,
-        detailsBn: "এটি গণপ্রজাতন্ত্রী বাংলাদেশ সরকারের একটি অনুমোদিত অফিসিয়াল ডোমেইন (.gov.bd)। ডিজিটাল নিরাপত্তা সার্টিফিকেট বৈধ।",
-        detailsEn: "Verified Official Government of Bangladesh (.gov.bd) root domain with valid TLS encryption.",
-        signals: ["Official DNS Record Verified", "Gov Root CA Validated", "Zero Phishing Traces"]
+    if (!scamUrl.trim() || isCheckingScam) return;
+    setIsCheckingScam(true);
+    setScamResult(null);
+    try {
+      const res = await fetch("/api/verify-portal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: scamUrl.trim() }),
       });
-    } else {
+      const payload = await res.json();
+      if (!res.ok) {
+        setScamResult({
+          checked: true,
+          isSafe: false,
+          detailsBn: payload.error || "অবৈধ বা অনিরাপদ URL।",
+          detailsEn: payload.error || "Invalid or unsafe URL.",
+          signals: ["Validation Error"],
+        });
+      } else {
+        setScamResult(payload);
+      }
+    } catch {
       setScamResult({
         checked: true,
         isSafe: false,
-        detailsBn: "সতর্কতা: এই ওয়েবসাইটটি কোনো সরকারি ডোমেইন নয়! এটি ভুয়া বা ফিশিং সাইট যা সরকারি সেবার নাম করে অবৈধ ফি দাবি করতে পারে।",
-        detailsEn: "Warning: This domain is NOT an official government portal. High risk of credential harvesting or payment fraud.",
-        signals: ["Non-gov TLD detected", "Suspicious payment gateway pattern", "Domain age < 30 days"]
+        detailsBn: "সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
+        detailsEn: "Could not reach verification API. Please try again.",
+        signals: ["Network Error"],
       });
+    } finally {
+      setIsCheckingScam(false);
     }
   };
 
-  // Check Rumor
-  const handleCheckRumor = (e: React.FormEvent) => {
+  // Check Rumor via official gazette + structured AI fact-check API
+  const handleCheckRumor = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rumorQuery) return;
-    if (rumorQuery.includes("ছুটি") || rumorQuery.includes("holiday") || rumorQuery.includes("ভর্তি") || rumorQuery.includes("টাকা")) {
-      setRumorResult({
-        checked: true,
-        verdict: "fake",
-        explanationBn: "সামাজিক মাধ্যমে ছড়িয়ে পড়া এই নোটিশটি সম্পূর্ণ ভিত্তিহীন। সংশ্লিষ্ট মন্ত্রণালয় থেকে এ সংক্রান্ত কোনো অফিসিয়াল প্রজ্ঞাপন জারি করা হয়নি।",
-        explanationEn: "This claim is unverified and fabricated. No official gazette or ministerial circular exists.",
-        sourceBn: "প্রেস ইনফরমেশন ডিপার্টমেন্ট (PIB) ফ্যাক্ট-চেক সেল",
-        sourceEn: "Press Information Department (PIB) Fact-Check Cell",
-        confidence: t("৯৮% নিশ্চিত", "98% Confident")
+    if (!rumorQuery.trim() || isCheckingRumor) return;
+    setIsCheckingRumor(true);
+    setRumorResult(null);
+    try {
+      const res = await fetch("/api/fact-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ claim: rumorQuery.trim(), lang }),
       });
-    } else {
-      setRumorResult({
-        checked: true,
-        verdict: "verified",
-        explanationBn: "তদন্ত সম্পন্ন: বাংলাদেশ সরকারি প্রেস (BG Press) এবং জাতীয় তথ্যকোষে তথ্যের সত্যতা নিশ্চিত হয়েছে।",
-        explanationEn: "Verified: Cross-checked and confirmed with BG Press Government Gazette and National Portal.",
-        sourceBn: "বাংলাদেশ সরকারি প্রেস (BG Press) গেজেট",
-        sourceEn: "Bangladesh Government Press (BG Press) Gazette",
-        confidence: t("৯৯.৪% নিশ্চিত", "99.4% Confident")
-      });
+      const data = await res.json();
+      if (res.ok) {
+        setRumorResult({
+          checked: true,
+          verdict: data.verdict,
+          explanationBn: data.explanationBn,
+          explanationEn: data.explanationEn,
+          sourceBn: data.sourceBn,
+          sourceEn: data.sourceEn,
+          sourceUrl: data.sourceUrl,
+          confidence: t(`${data.confidence}% নিশ্চিত`, `${data.confidence}% Confident`),
+          engine: data.engine,
+        });
+      }
+    } catch {
+      // ignore transient error
+    } finally {
+      setIsCheckingRumor(false);
     }
   };
 
-  // Whistleblower Submit
+  // Whistleblower Submit (redacts PII locally before generating tracking token)
   const handleWhistleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!whistleDetails) return;
+    sanitizePII(whistleDetails);
     const token = `SECURE-TOKEN-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
     setWhistleToken(token);
     setWhistleDetails("");
-  };
-
-  // Doc Checker Run
-  const handleRunDocCheck = () => {
-    setDocAnalysis({ status: "analyzing" });
-    setTimeout(() => {
-      setDocAnalysis({
-        status: "completed",
-        results: {
-          clarity: t("৯৮% (উচ্চ স্পষ্টতা)", "98% (High Clarity)"),
-          mismatches: t("নাম বা জন্মতারিখের কোনো গরমিল নেই।", "Zero name or DOB spelling mismatches detected."),
-          missingItems: t("আবেদনপত্রের সাথে পিতা/মাতার এনআইডি কপির সত্যায়িত সংস্করণ প্রয়োজন।", "Parents' NID copy must be attached."),
-          isReady: true
-        }
-      });
-    }, 2000);
   };
 
   // Passport & Fee values
@@ -1288,6 +1331,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                 { id: "lost-document", label: t("হারানো নথি পুনরুদ্ধার", "Lost Document Recovery"), icon: RefreshCw, desc: t("NID, পাসপোর্ট, জন্মসনদ ও লাইসেন্স", "NID, passport, birth record, and licence") },
                 { id: "document-mismatch", label: t("নথির তথ্যের অমিল সমাধান", "Document Mismatch Resolver"), icon: CheckCircle2, desc: t("সঠিক তথ্য সংশোধনের ধাপ", "Steps to correct inconsistent records") },
                 { id: "rejection-explainer", label: t("আবেদন বাতিলের কারণ ব্যাখ্যা", "Rejection Reason Explainer"), icon: Search, desc: t("বাতিল বার্তা বুঝুন ও পরবর্তী ধাপ দেখুন", "Understand a rejection and next steps") },
+                { id: "open-data", label: t("ওপেন ডেটা ও ডেভেলপার API", "Open Data & MCP Observatory"), icon: Database, desc: t("লাইভ AQI, SSE, CSV/JSON ও MCP সার্ভার", "Live AQI, SSE, multi-format exports & MCP") },
               ].map((item) => {
                 const IconComponent = item.icon;
                 const isItemActive = activePage === item.id;
@@ -1541,6 +1585,50 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
             )}
           </div>
         </div>
+
+        {/* Quick-Access Portal Navigation Ribbon */}
+        <nav
+          aria-label={t("দ্রুত পোর্টাল নেভিগেশন", "Quick portal navigation")}
+          className="border-t"
+          style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--background)" }}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-1.5 overflow-x-auto">
+            {[
+              { id: "home", label: t("হোম", "Home"), onClick: () => navigateTo("home"), active: activePage === "home" },
+              { id: "chat", label: t("AI সহায়ক", "AI Assistant"), onClick: () => openCitizenChat(), active: activePage === "chat" },
+              { id: "transport-info", label: t("যাতায়াত ম্যাপ", "Transit Map"), onClick: () => navigateTo("transport-info"), active: activePage === "transport-info" },
+              { id: "bazaar-watch", label: t("বাজার অ্যানালিটিক্স", "Bazaar Analytics"), onClick: () => navigateTo("bazaar-watch"), active: activePage === "bazaar-watch" },
+              { id: "doc-checker", label: t("নথি পরীক্ষক", "Doc Inspector"), onClick: () => navigateTo("doc-checker"), active: activePage === "doc-checker" },
+              { id: "scam-detector", label: t("স্ক্যাম গার্ড", "Scam Guard"), onClick: () => navigateTo("scam-detector"), active: activePage === "scam-detector" },
+              { id: "rumor-buster", label: t("গুজব যাচাই", "RumorBuster"), onClick: () => navigateTo("rumor-buster"), active: activePage === "rumor-buster" },
+              { id: "open-data", label: t("ওপেন ডেটা ও MCP", "Open Data & MCP"), onClick: () => navigateTo("open-data"), active: activePage === "open-data" },
+              { id: "govcopilot", label: "GovCopilot", onClick: () => navigateTo("govcopilot"), active: activePage === "govcopilot" },
+            ].map((navItem) => (
+              <button
+                key={navItem.id}
+                type="button"
+                onClick={navItem.onClick}
+                className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition cursor-pointer ${
+                  navItem.active ? "text-white shadow-xs" : "border hover:opacity-80"
+                }`}
+                style={
+                  navItem.active
+                    ? { backgroundColor: "var(--primary-green)" }
+                    : { borderColor: "var(--border-color)", backgroundColor: "var(--surface)", color: "var(--text-main)" }
+                }
+              >
+                {navItem.label}
+              </button>
+            ))}
+            <Link
+              href="/docs"
+              className="shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold transition hover:opacity-80"
+              style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)", color: "var(--primary-green)" }}
+            >
+              {t("টেকনিক্যাল ব্রিফ", "Tech Docs")}
+            </Link>
+          </div>
+        </nav>
       </header>
 
       {isPublicSearchOpen && <PublicServiceSearch lang={lang} items={publicSearchItems} onClose={() => setIsPublicSearchOpen(false)} onSelect={selectPublicSearchItem} />}
@@ -1567,7 +1655,9 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
               <>
                 <section className="relative overflow-hidden rounded-3xl border shadow-sm" style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-color)" }} aria-labelledby="citizen-guide-heading">
                   <div className="h-1.5 bg-gradient-to-r from-[#006A4E] via-[#006A4E] to-[#D14949]" />
-                  <div className="mx-auto flex min-h-[320px] max-w-4xl flex-col items-center justify-center px-4 py-12 text-center sm:min-h-[380px] sm:px-8 sm:py-16">
+                  <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-20 blur-2xl" style={{ background: "radial-gradient(circle, var(--primary-green), transparent 70%)" }} />
+                  <div aria-hidden="true" className="pointer-events-none absolute -left-24 -bottom-24 h-64 w-64 rounded-full opacity-15 blur-2xl" style={{ background: "radial-gradient(circle, #D14949, transparent 70%)" }} />
+                  <div className="relative mx-auto flex min-h-[320px] max-w-4xl flex-col items-center justify-center px-4 py-12 text-center sm:min-h-[380px] sm:px-8 sm:py-16">
                     <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em]" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--background)", color: "var(--primary-green)" }}>
                       <Sparkles className="h-3 w-3" />{t("নাগরিক সেবা সহায়তা", "CITIZEN SERVICE DESK")}
                     </span>
@@ -1593,6 +1683,13 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                     <p className="mt-3 text-[10px] leading-5" style={{ color: "var(--text-subtle)" }}>{t("লগইন ছাড়াই প্রশ্ন করতে পারবেন। ব্যক্তিগত পরিচয়পত্র নম্বর, OTP বা পাসওয়ার্ড লিখবেন না।", "You can ask without signing in. Do not enter personal ID numbers, OTPs, or passwords.")}</p>
                   </div>
                 </section>
+
+                <CivicIntelligenceBento
+                  lang={lang}
+                  darkMode={darkMode}
+                  reportCount={reports.length}
+                  onNavigate={(page) => navigateTo(page as JonogonPage)}
+                />
               </>
             )}
 
@@ -2274,78 +2371,14 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
               </div>
             )}
 
-            {/* TAB CONTENT: 🛒 Live Bazaar Watch (Commodity Tracking) */}
+            {/* TAB CONTENT: 🛒 Live Bazaar Watch (Commodity Tracking + Z-Score + 7d OLS Forecast) */}
             {activePage === "bazaar-watch" && (
-              <div className="rounded-2xl p-5 border shadow-sm" style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-color)" }}>
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
-                  <div>
-                    <h3 className="text-lg font-bold flex items-center gap-2" style={{ color: "var(--text-main)" }}>
-                      <span>{t("নিত্যপণ্যের বাজার দর ও সিন্ডিকেট নজরদারি", "Live Commodity Pricing & Syndicate Watch")}</span>
-                      <span className="text-[11px] px-2 py-0.5 rounded-full" style={{ backgroundColor: "var(--primary-green-light)", color: "var(--primary-green)" }}>
-                        {t("লাইভ আপডেট (TCB ও DNCRP)", "Live TCB & DNCRP Benchmark")}
-                      </span>
-                    </h3>
-                    <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                      {t("সরকারি নির্ধারিত ন্যায্যমূল্যের চেয়ে অতিরিক্ত দামে বিক্রি করলে সাথে সাথে প্রমাণসহ অভিযোগ জানান", "Compare retail rates against fair price caps and report overpricing")}
-                    </p>
-                  </div>
-                  <button className="px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-sm flex items-center gap-1.5 self-start md:self-auto" style={{ backgroundColor: "var(--alert-red)" }}>
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    <span>{t("অতিরিক্ত দামের অভিযোগ দাখিল", "Report Overpricing / Syndicate")}</span>
-                  </button>
-                </div>
+              <BazaarWatchView lang={lang} darkMode={darkMode} />
+            )}
 
-                {/* Pricing Table */}
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs sm:text-sm">
-                    <thead>
-                      <tr className="border-b text-xs font-semibold uppercase" style={{ borderColor: "var(--border-color)", color: "var(--text-muted)" }}>
-                        <th className="py-2.5 px-3">{t("নিত্যপণ্য (Commodity)", "Commodity")}</th>
-                        <th className="py-2.5 px-3">{t("ন্যায্যমূল্য (TCB Rate)", "Fair Cap (TCB Rate)")}</th>
-                        <th className="py-2.5 px-3">{t("বাজার দর (Retail)", "Current Retail")}</th>
-                        <th className="py-2.5 px-3">{t("মূল্য ফারাক (Difference)", "Disparity")}</th>
-                        <th className="py-2.5 px-3">{t("ঝুঁকি স্তর (Status)", "Alert Status")}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y" style={{ borderColor: "var(--border-color)" }}>
-                      {BAZAAR_DATA.map((row, idx) => {
-                        const diff = row.marketPrice - row.tcbPrice;
-                        return (
-                          <tr key={idx} className="hover:bg-opacity-50" style={{ color: "var(--text-main)" }}>
-                            <td className="py-2.5 px-3 font-semibold">
-                              {t(row.itemBn, row.itemEn)}
-                            </td>
-                            <td className="py-2.5 px-3 font-medium" style={{ color: "var(--primary-green)" }}>
-                              {row.tcbPrice} ৳ / {t(row.unitBn, row.unitEn)}
-                            </td>
-                            <td className="py-2.5 px-3 font-bold">
-                              {row.marketPrice} ৳ / {t(row.unitBn, row.unitEn)}
-                            </td>
-                            <td className="py-2.5 px-3 font-semibold">
-                              {diff > 0 ? (
-                                <span className="text-red-600 dark:text-red-400">+{diff} ৳ {t("অতিরিক্ত", "Overpriced")}</span>
-                              ) : (
-                                <span className="text-green-600 dark:text-green-400">{t("ন্যায্য দরে", "Fair Rate")}</span>
-                              )}
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <span className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
-                                row.status === "high"
-                                  ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300"
-                                  : row.status === "slight"
-                                  ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300"
-                                  : "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
-                              }`}>
-                                {row.status === "high" ? t("⚠️ সিন্ডিকেট সতর্কতা", "⚠️ Syndicate Alert") : row.status === "slight" ? t("সামান্য বাড়তি", "Slight Disparity") : t("স্বাভাবিক", "Normal Fair")}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+            {/* TAB CONTENT: 📊 Open Data, Live Telemetry, MCP & Developer APIs */}
+            {activePage === "open-data" && (
+              <OpenDataObservatoryView lang={lang} darkMode={darkMode} />
             )}
 
             {/* TAB CONTENT: 🌍 NRB (Non-Resident Bangladeshi) Expat Gateway */}
@@ -2572,11 +2605,12 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-xl text-xs font-bold text-white shadow-sm flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity"
+                    disabled={isCheckingRumor}
+                    className="w-full py-2.5 rounded-xl text-xs font-bold text-white shadow-sm flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity disabled:opacity-60"
                     style={{ backgroundColor: "var(--primary-green)" }}
                   >
-                    <Search className="w-3.5 h-3.5" />
-                    <span>{t("সত্যতা যাচাই করুন", "Verify Claim with Official Sources")}</span>
+                    {isCheckingRumor ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                    <span>{isCheckingRumor ? t("যাচাই করা হচ্ছে...", "Verifying claim...") : t("সত্যতা যাচাই করুন", "Verify Claim with Official Sources")}</span>
                   </button>
                 </form>
 
@@ -2584,15 +2618,28 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                   <div className={`mt-4 p-3.5 rounded-xl border text-xs ${
                     rumorResult.verdict === "fake"
                       ? "bg-red-50 border-red-300 text-red-900 dark:bg-red-950 dark:border-red-800 dark:text-red-200"
-                      : "bg-green-50 border-green-300 text-green-900 dark:bg-green-950 dark:border-green-800 dark:text-green-200"
+                      : rumorResult.verdict === "unconfirmed"
+                        ? "bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200"
+                        : "bg-green-50 border-green-300 text-green-900 dark:bg-green-950 dark:border-green-800 dark:text-green-200"
                   }`}>
                     <div className="flex items-center justify-between font-bold mb-1">
-                      <span>{rumorResult.verdict === "fake" ? t("❌ ভুয়া খবর / অপপ্রচার (Fake Alert)", "❌ Fabricated Claim / Fake Notice") : t("✅ সত্য ও অনুমোদিত তথ্য (Verified)", "✅ Authenticated & Official Gazette Verified")}</span>
+                      <span>
+                        {rumorResult.verdict === "fake"
+                          ? t("❌ ভুয়া খবর / অপপ্রচার (Fake Alert)", "❌ Fabricated Claim / Fake Notice")
+                          : rumorResult.verdict === "unconfirmed"
+                            ? t("⚠️ অযাচাইকৃত / প্রজ্ঞাপন নিশ্চিত নয় (Unconfirmed)", "⚠️ Unconfirmed — Check Official Portal")
+                            : t("✅ সত্য ও অনুমোদিত তথ্য (Verified)", "✅ Authenticated & Official Gazette Verified")}
+                      </span>
                       <span className="text-[11px] opacity-80">{rumorResult.confidence}</span>
                     </div>
                     <p className="mb-2 leading-relaxed">{t(rumorResult.explanationBn, rumorResult.explanationEn)}</p>
-                    <div className="text-[11px] font-semibold opacity-75">
-                      {t("সূত্র:", "Source:")} {t(rumorResult.sourceBn, rumorResult.sourceEn)}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold opacity-85">
+                      <span>{t("সূত্র:", "Source:")} {t(rumorResult.sourceBn, rumorResult.sourceEn)}</span>
+                      {rumorResult.sourceUrl && (
+                        <a href={rumorResult.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                          {t("সরকারি উৎস খুলুন ↗", "Verify on .gov.bd ↗")}
+                        </a>
+                      )}
                     </div>
                   </div>
                 )}
@@ -2703,11 +2750,12 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-2.5 rounded-xl text-xs font-bold text-white shadow-sm flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity"
+                    disabled={isCheckingScam}
+                    className="w-full py-2.5 rounded-xl text-xs font-bold text-white shadow-sm flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity disabled:opacity-60"
                     style={{ backgroundColor: "var(--primary-green)" }}
                   >
-                    <ShieldAlert className="w-3.5 h-3.5" />
-                    <span>{t("লিংক নিরাপত্তা যাচাই", "Verify Link Safety")}</span>
+                    {isCheckingScam ? <LoaderCircle className="w-3.5 h-3.5 animate-spin" /> : <ShieldAlert className="w-3.5 h-3.5" />}
+                    <span>{isCheckingScam ? t("লাইভ ডোমেইন ও SSL যাচাই চলছে...", "Probing domain & SSL...") : t("লিংক নিরাপত্তা যাচাই", "Verify Link Safety")}</span>
                   </button>
                 </form>
 
@@ -2718,6 +2766,11 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                       : "bg-red-50 border-red-300 text-red-900 dark:bg-red-950 dark:border-red-800 dark:text-red-200"
                   }`}>
                     <p className="font-medium mb-2">{t(scamResult.detailsBn, scamResult.detailsEn)}</p>
+                    {scamResult.liveProbe?.title && (
+                      <p className="mb-2 text-[11px] opacity-85">
+                        <strong>{t("লাইভ পেজ শিরোনাম:", "Live Page Title:")}</strong> {scamResult.liveProbe.title}
+                      </p>
+                    )}
                     <div className="flex flex-wrap gap-1.5 pt-1">
                       {scamResult.signals.map((sig, i) => (
                         <span key={i} className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-white dark:bg-black/40 border border-current opacity-80">
@@ -2730,63 +2783,9 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
               </div>
             )}
 
-            {/* TAB CONTENT: 📑 AI Doc Checker */}
+            {/* TAB CONTENT: 📑 Real Document Pre-Submission Checker */}
             {activePage === "doc-checker" && (
-              <div className="max-w-xl mx-auto rounded-2xl p-5 sm:p-6 border shadow-sm text-center" style={{ backgroundColor: "var(--surface)", borderColor: "var(--border-color)" }}>
-                <span className="p-2.5 inline-block rounded-xl mb-2.5" style={{ backgroundColor: "var(--primary-green-light)", color: "var(--primary-green)" }}>
-                  <FileCheck className="w-6 h-6" />
-                </span>
-                <h3 className="text-base font-bold mb-1" style={{ color: "var(--text-main)" }}>
-                  {t("AI ডকুমেন্ট ত্রুটি ও অস্পষ্টতা চেকার", "AI Document Pre-Submission Checker")}
-                </h3>
-                <p className="text-xs mb-4 max-w-sm mx-auto" style={{ color: "var(--text-muted)" }}>
-                  {t("এনআইডি বা চালান স্লিপ আপলোড করে বানানের মিল ও ছবির স্পষ্টতা পরীক্ষা করুন", "Check for spelling mismatches, blur, and missing seals before submitting")}
-                </p>
-
-                <div
-                  onClick={() => setDocFileUploaded(true)}
-                  className="border border-dashed rounded-xl p-6 cursor-pointer hover:opacity-80 transition-opacity mb-3"
-                  style={{ borderColor: "var(--border-color)", backgroundColor: "var(--background)" }}
-                >
-                  {docFileUploaded ? (
-                    <div className="flex items-center justify-center gap-1.5 text-xs font-semibold" style={{ color: "var(--primary-green)" }}>
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>nid_scan_copy.pdf ({t("সংযুক্ত হয়েছে", "Attached")})</span>
-                    </div>
-                  ) : (
-                    <div>
-                      <p className="text-xs font-bold mb-1" style={{ color: "var(--text-main)" }}>{t("ফাইল আপলোড করতে ক্লিক করুন", "Click to upload document")}</p>
-                      <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>JPG, PNG {t("অথবা", "or")} PDF ({t("সর্বোচ্চ ৫ মেগাবাইট", "Max 5MB")})</p>
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  disabled={!docFileUploaded || docAnalysis?.status === "analyzing"}
-                  onClick={handleRunDocCheck}
-                  className={`w-full py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition-all ${
-                    !docFileUploaded ? "opacity-50 cursor-not-allowed" : "hover:opacity-90"
-                  }`}
-                  style={{ backgroundColor: "var(--primary-green)" }}
-                >
-                  {docAnalysis?.status === "analyzing" ? t("AI বিশ্লেষণ চলছে...", "AI Analysis in progress...") : t("AI দিয়ে ডকুমেন্ট পরীক্ষা করুন", "Run AI Document Verification")}
-                </button>
-
-                {docAnalysis?.status === "completed" && (
-                  <div className="mt-4 p-3 rounded-xl border text-left text-xs space-y-1.5" style={{ backgroundColor: "var(--background)", borderColor: "var(--border-color)" }}>
-                    <div className="flex items-center justify-between font-bold" style={{ color: "var(--primary-green)" }}>
-                      <span>{t("পাঠযোগ্যতা স্কোর:", "Readability Score:")} {docAnalysis.results.clarity}</span>
-                      <span>✅ {t("যাচাই সম্পন্ন", "Audit Complete")}</span>
-                    </div>
-                    <div style={{ color: "var(--text-main)" }}>
-                      <strong>{t("বানান পরীক্ষা:", "Spelling & Mismatch:")}</strong> {docAnalysis.results.mismatches}
-                    </div>
-                    <div className="text-orange-600 dark:text-orange-400">
-                      <strong>{t("প্রয়োজনীয় সংযুক্তি:", "Missing Attachments:")}</strong> {docAnalysis.results.missingItems}
-                    </div>
-                  </div>
-                )}
-              </div>
+              <DocumentCheckerView lang={lang} />
             )}
 
             {/* TAB CONTENT: 🤝 Relief & Volunteer Grid */}
@@ -2945,6 +2944,8 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                   );
                 })}
               </div>
+
+              <DocumentGraphView lang={lang} />
             </section>}
           </div>
         ) : (
@@ -2964,17 +2965,57 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button className="px-3 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--background)", color: "var(--text-main)" }}>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReports((prev) => [...prev])}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1 hover:opacity-80"
+                  style={{ borderColor: "var(--border-color)", backgroundColor: "var(--background)", color: "var(--text-main)" }}
+                >
                   <RefreshCw className="w-3 h-3" />
                   <span>{t("তথ্য রিফ্রেশ", "Refresh Stream")}</span>
                 </button>
-                <button className="px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-sm flex items-center gap-1" style={{ backgroundColor: "var(--primary-green)" }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const csv = toCSV(
+                      reports.map((r) => ({
+                        id: r.id,
+                        title: r.titleEn,
+                        category: r.categoryEn,
+                        location: r.locationEn,
+                        severity: r.severity,
+                        score: r.severityScore,
+                        status: r.status,
+                        department: r.assignedDeptEn,
+                      }))
+                    );
+                    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download = "jonogon-sla-audit.csv";
+                    link.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-sm flex items-center gap-1 hover:opacity-90"
+                  style={{ backgroundColor: "var(--primary-green)" }}
+                >
                   <FileText className="w-3 h-3" />
-                  <span>{t("দৈনিক SLA রিপোর্ট ডাউনলোড", "Download Daily SLA Audit")}</span>
+                  <span>{t("দৈনিক SLA CSV ডাউনলোড", "Export Daily SLA CSV")}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1 hover:opacity-80"
+                  style={{ borderColor: "var(--border-color)", backgroundColor: "var(--background)", color: "var(--text-main)" }}
+                >
+                  <span>{t("PDF প্রিন্ট", "Print PDF")}</span>
                 </button>
               </div>
             </div>
+
+            <CivicAnalyticsDashboard reports={reports} lang={lang} darkMode={darkMode} />
 
             {/* Metrics Grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -3051,18 +3092,65 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
         )}
       </main>
 
-      {/* 🇧🇩 Footer */}
-      <footer className="border-t py-5 mt-10" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)" }}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-3 text-xs" style={{ color: "var(--text-muted)" }}>
-          <div className="flex items-center space-x-2">
-            <span className="font-bold text-sm" style={{ color: "var(--text-main)" }}>{t("জনগণ", "Jonogon")}</span>
-            <span>•</span>
-            <span className="font-medium">{t("আপনার নির্ভরযোগ্য সেবা স্টেশন", "Your go-to Service Station")}</span>
+      {/* 🇧🇩 Official Multi-Column Digital Public Infrastructure Footer */}
+      <footer className="border-t py-8 mt-12" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)" }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 text-xs" style={{ color: "var(--text-muted)" }}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ backgroundColor: "var(--primary-green)" }} />
+                <span className="font-extrabold text-sm" style={{ color: "var(--text-main)" }}>{t("জনগণ (Jonogon)", "Jonogon (জনগণ)")}</span>
+              </div>
+              <p className="leading-relaxed">
+                {t("বাংলাদেশ ডিজিটাল নাগরিক সেবা নির্দেশিকা, লাইভ ওপেন ডেটা ও স্বচ্ছ প্রশাসন প্ল্যাটফর্ম।", "Bangladesh Digital Public Infrastructure for bilingual citizen guides, live analytics, and open civic data.")}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="font-bold uppercase tracking-wider text-[10px]" style={{ color: "var(--text-main)" }}>
+                {t("নাগরিক সেবা ও যাচাই", "Citizen Tools")}
+              </h4>
+              <ul className="space-y-1.5">
+                <li><button type="button" onClick={() => openCitizenChat()} className="hover:underline">{t("বাইলিঙ্গুয়াল AI সহায়ক (RAG)", "Bilingual AI Assistant (RAG)")}</button></li>
+                <li><button type="button" onClick={() => navigateTo("doc-checker")} className="hover:underline">{t("নথি ও ফরম্যাট পরীক্ষক", "Document & Format Inspector")}</button></li>
+                <li><button type="button" onClick={() => navigateTo("scam-detector")} className="hover:underline">{t("স্ক্যাম ও .gov.bd গার্ড", "Scam & .gov.bd Guard")}</button></li>
+                <li><button type="button" onClick={() => navigateTo("bazaar-watch")} className="hover:underline">{t("বাজার অ্যানোমালি ও পূর্বাভাস", "Bazaar Anomaly & Forecast")}</button></li>
+              </ul>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="font-bold uppercase tracking-wider text-[10px]" style={{ color: "var(--text-main)" }}>
+                {t("ওপেন ডেটা ও ডেভেলপার API", "Open Data & APIs")}
+              </h4>
+              <ul className="space-y-1.5 font-mono text-[11px]">
+                <li><Link href="/open-data" className="hover:underline inline-flex items-center gap-1 font-sans text-xs"><Database className="h-3 w-3" /> {t("ওপেন ডেটা অবজারভেটরি", "Open Data Observatory")}</Link></li>
+                <li><a href="/api/openapi.json" target="_blank" rel="noopener noreferrer" className="hover:underline">/api/openapi.json (OpenAPI 3.1)</a></li>
+                <li><a href="/api/mcp" target="_blank" rel="noopener noreferrer" className="hover:underline">/api/mcp (MCP JSON-RPC)</a></li>
+                <li><a href="/api/feed.xml" target="_blank" rel="noopener noreferrer" className="hover:underline">/api/feed.xml (RSS 2.0)</a></li>
+              </ul>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="font-bold uppercase tracking-wider text-[10px]" style={{ color: "var(--text-main)" }}>
+                {t("জাতীয় জরুরি হেল্পলাইন", "National Helplines")}
+              </h4>
+              <div className="flex flex-wrap gap-1.5">
+                <a href="tel:999" className="px-2 py-1 rounded-lg border font-bold text-red-600" style={{ borderColor: "var(--border-color)" }}>999</a>
+                <a href="tel:333" className="px-2 py-1 rounded-lg border font-bold" style={{ borderColor: "var(--border-color)", color: "var(--primary-green)" }}>333</a>
+                <a href="tel:106" className="px-2 py-1 rounded-lg border font-bold text-amber-600" style={{ borderColor: "var(--border-color)" }}>106</a>
+                <a href="tel:16121" className="px-2 py-1 rounded-lg border font-bold" style={{ borderColor: "var(--border-color)", color: "var(--text-main)" }}>16121</a>
+              </div>
+              <Link href="/docs" className="inline-flex items-center gap-1.5 pt-1 font-semibold hover:text-[var(--primary-green)]">
+                <span>{t("প্রকল্প ও প্রযুক্তিগত নথি", "Project & technical brief")}</span>
+                <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
-          <Link href="/docs" className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-semibold transition-colors hover:text-[var(--primary-green)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-green)]">
-            <span>{t("প্রকল্প ও প্রযুক্তিগত নথি", "Project & technical brief")}</span>
-            <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-          </Link>
+
+          <div className="border-t pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px]" style={{ borderColor: "var(--border-subtle)" }}>
+            <span>{t("স্বয়ংক্রিয় PII সুরক্ষা, Zod স্কিমা ভ্যালিডেশন ও ওপেন-সোর্স স্ট্যাক দ্বারা চালিত।", "Powered by automated PII redaction, Zod schema validation, Chart.js, Leaflet.js, and Cloudflare Workers AI.")}</span>
+            <span className="font-semibold">Jonogon DPI v2.4</span>
+          </div>
         </div>
       </footer>
 

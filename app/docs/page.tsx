@@ -188,6 +188,9 @@ export default function DocsPage() {
               <a href="#architecture" className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                 Read the architecture <ArrowDown aria-hidden="true" className="h-4 w-4" />
               </a>
+              <Link href="/open-data" className="inline-flex items-center gap-2 rounded-xl border border-emerald-300/40 bg-emerald-400/15 px-4 py-3 text-sm font-semibold text-emerald-50 transition hover:bg-emerald-400/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                Open Data & MCP Hub <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
+              </Link>
             </div>
           </div>
 
@@ -267,6 +270,25 @@ export default function DocsPage() {
               <ArchitectureNode icon={Fingerprint} eyebrow="Identity" title="Supabase Auth" description="Email-based account sessions support profile settings and signed-in features." />
               <ArchitectureNode icon={Database} eyebrow="Account data" title="Supabase Postgres & Storage" description="Profiles, feedback, notifications, optional chat history, and profile avatars use Supabase policies and storage rules." />
             </div>
+
+            <div className="mt-5 rounded-2xl border border-[var(--border-color)] bg-[var(--surface)] p-5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--primary-green)]">End-to-End AI-Native Data Lifecycle</p>
+              <h3 className="mt-1 text-sm font-bold text-[var(--text-main)]">Acquisition → Parsing & PII Guard → Storage → ML & Viz → Outbound APIs</h3>
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-5">
+                {[
+                  ["1. Acquisition", "Whisper STT, Open-Meteo AQI/weather, .gov.bd live HTTP probes, PDF/Canvas/CSV uploads, .eml parsing"],
+                  ["2. Clean & Validate", "Zod schemas, deterministic PII redaction (NID/passport/phone), JSON/CSV/JSONL/YAML/XML/GeoJSON"],
+                  ["3. Store & Index", "Supabase Postgres (RLS), Object Storage, LRU TTL Cache, Hybrid BM25 + BGE vector RAG, Document Graph"],
+                  ["4. ML & Visuals", "Gemma 4 26B IT, Chart.js trends, Leaflet.js maps, Z-score anomalies, OLS 7d forecast, K-Means clusters"],
+                  ["5. Outbound", "MCP JSON-RPC (/api/mcp), OpenAPI 3.1, SSE (/api/civic-stream), RSS 2.0, HMAC-SHA256 webhooks"],
+                ].map(([stage, summary]) => (
+                  <div key={stage} className="rounded-xl border border-[var(--border-color)] bg-[var(--background)] p-3">
+                    <p className="text-xs font-bold text-[var(--primary-green)]">{stage}</p>
+                    <p className="mt-1 text-[11px] leading-4 text-[var(--text-muted)]">{summary}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
             <p className="mt-4 rounded-xl border border-[var(--border-color)] bg-[var(--surface)] px-4 py-3 text-xs leading-5 text-[var(--text-muted)]">
               The docs page checks whether the required environment variables are present. This is a configuration check only; it does not test provider uptime or database connectivity.
             </p>
@@ -313,8 +335,8 @@ export default function DocsPage() {
               <p className="text-xs leading-5">These app-level rate limits are held in function memory, so they are not a shared, durable quota across all server instances. Cloudflare and hosting limits also apply. Free-tier availability can change or run out.</p>
             </div>
             <div className="mt-5 rounded-2xl border border-[var(--border-color)] bg-[var(--surface)] p-5 sm:p-6">
-              <h3 className="text-sm font-bold">Retrieval and orchestration</h3>
-              <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">There is no RAG pipeline, vector database, embedding index, MCP integration, or agent framework. Service guides are curated application data; the chat receives recent conversation messages, not retrieved guide chunks.</p>
+              <h3 className="text-sm font-bold">Retrieval, MCP, and ML analytics</h3>
+              <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">Citizen chat uses a hybrid BM25 + optional dense vector (@cf/baai/bge-base-en-v1.5) RAG retriever over curated official service guides, returning clickable source citations. Jonogon also exposes an MCP JSON-RPC 2.0 server (/api/mcp), OpenAPI 3.1 spec (/api/openapi.json), 7-format Open Data API (/api/v1/open-data), RSS 2.0 feed (/api/feed.xml), live Open-Meteo telemetry via SSE (/api/civic-stream), Chart.js visualizations, Z-score commodity anomaly detection, OLS 7-day price forecasting, and K-Means spatial hazard clustering.</p>
             </div>
           </section>
 
@@ -330,7 +352,7 @@ export default function DocsPage() {
                   <li className="flex gap-2"><Check aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-emerald-600" />It must not claim to submit applications, access government databases, or verify identity.</li>
                   <li className="flex gap-2"><Check aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-emerald-600" />Visitors are told not to share NID, passport, birth-registration numbers, OTPs, or passwords.</li>
                 </ul>
-                <p className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-xs leading-5 text-[var(--text-muted)]">These are prompt-level safeguards. Automated PII redaction, moderation, and output-validation pipelines are not currently implemented.</p>
+                <p className="mt-4 border-t border-[var(--border-subtle)] pt-4 text-xs leading-5 text-[var(--text-muted)]">Automated deterministic PII redaction (NID, 17-digit birth registration, passport, BD phone, email, OTP) runs on chat, fact-check, notice-parser, and document-checker inputs before AI inference, alongside Zod schema validation and SSRF-safe external URL checks.</p>
               </article>
               <article className="rounded-2xl border border-[var(--border-color)] bg-[var(--surface)] p-5 sm:p-6">
                 <div className="flex items-center gap-3"><LockKeyhole aria-hidden="true" className="h-5 w-5 text-[var(--primary-green)]" /><h3 className="text-sm font-bold">Account and chat data</h3></div>
@@ -358,10 +380,10 @@ export default function DocsPage() {
                 <span>Area</span><span>Current behavior</span>
               </div>
               {[
-                ["Service guides", "Curated Bangla and English guides with links to relevant official portals. Verify current requirements with the responsible authority."],
-                ["Transport", "Route and fare references; no live vehicle location or traffic feed."],
-                ["Accounts", "Supabase sign-in, profile, feedback, notifications, and optional chat history when configured."],
-                ["Prototype tools", "Civic reports, market snapshots, calculators, document checks, and safety tools include sample or local demo behavior; they do not file cases with agencies or query live government systems."],
+                ["Service guides & graph", "Curated Bangla and English guides with an interactive Document Dependency Knowledge Graph and links to official .gov.bd portals."],
+                ["Transport & Telemetry", "Route/fare references on Leaflet.js plus live Open-Meteo weather and US AQI telemetry over Server-Sent Events (/api/civic-stream)."],
+                ["Accounts & Open Data", "Supabase sign-in, profile, feedback, notifications, optional chat history, plus public REST exports (JSON/CSV/JSONL/YAML/XML/Markdown/GeoJSON), RSS 2.0, OpenAPI 3.1, and MCP tools."],
+                ["Civic & AI Tools", "Hybrid RAG citizen chat with citations, Whisper voice STT, Canvas + PDF/CSV document pre-submission inspector, SSRF-safe .gov.bd live portal verifier, AI/Gazette fact-checker, and Chart.js + Z-score/OLS/K-Means analytics."],
               ].map(([area, behavior]) => (
                 <div key={area} className="grid grid-cols-[minmax(115px,0.55fr)_minmax(0,1.45fr)] gap-4 border-b border-[var(--border-subtle)] px-4 py-4 last:border-b-0 sm:px-5">
                   <p className="text-xs font-bold text-[var(--text-main)]">{area}</p>

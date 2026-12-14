@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AlertCircle, ExternalLink, Info, Search, ShieldCheck } from "lucide-react";
+import { parseInboundNotice, type ParsedInboundNotice } from "@/lib/formats";
+import { sanitizePII } from "@/lib/pii-sanitizer";
 
 export type OfficialServicePage =
   | "government-complaint"
@@ -149,12 +151,18 @@ const rejectionRules = [
 function RejectionExplainer({ lang }: { lang: Language }) {
   const [message, setMessage] = useState("");
   const [result, setResult] = useState<typeof rejectionRules>([]);
+  const [parsedNotice, setParsedNotice] = useState<ParsedInboundNotice | null>(null);
+  const [piiMaskedCount, setPiiMaskedCount] = useState(0);
   const [error, setError] = useState("");
   const [hasAnalyzed, setHasAnalyzed] = useState(false);
   const analyze = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
-    const normalized = message.toLocaleLowerCase();
+    const parsed = parseInboundNotice(message);
+    const cleaned = sanitizePII(parsed.bodyText);
+    setParsedNotice({ ...parsed, bodyText: cleaned.sanitizedText });
+    setPiiMaskedCount(cleaned.redactionCount);
+    const normalized = cleaned.sanitizedText.toLocaleLowerCase();
     const matches = rejectionRules.filter((rule) => rule.keys.some((key) => normalized.includes(key)));
     setResult(matches);
     setHasAnalyzed(true);
@@ -166,23 +174,36 @@ function RejectionExplainer({ lang }: { lang: Language }) {
       setError(copy(lang, "Choose a text file smaller than 200 KB.", "২০০ কিলোবাইটের ছোট টেক্সট ফাইল নির্বাচন করুন।"));
       return;
     }
-    if (!/\.(txt|md|csv)$/i.test(file.name) && !file.type.startsWith("text/")) {
-      setError(copy(lang, "For privacy, upload a text file (.txt, .md, or .csv) only.", "গোপনীয়তার জন্য শুধু টেক্সট ফাইল (.txt, .md বা .csv) আপলোড করুন।"));
+    if (!/\.(txt|md|csv|eml)$/i.test(file.name) && !file.type.startsWith("text/") && file.type !== "message/rfc822") {
+      setError(copy(lang, "Upload a text or email file (.txt, .md, .csv, or .eml).", "টেক্সট বা ইমেইল ফাইল (.txt, .md, .csv বা .eml) আপলোড করুন।"));
       return;
     }
     setMessage(await file.text());
     setResult([]);
+    setParsedNotice(null);
     setHasAnalyzed(false);
   };
   return <div className="space-y-4">
-    <Card title={copy(lang, "Paste or load the rejection message", "বাতিলের বার্তা লিখুন বা ফাইল থেকে নিন")}>
+    <Card title={copy(lang, "Paste or load the rejection message or .eml email", "বাতিলের বার্তা লিখুন বা .eml/টেক্সট ফাইল থেকে নিন")}>
       <form onSubmit={analyze} className="space-y-3">
-        <label className="block space-y-2"><span className="font-semibold">{copy(lang, "Message text", "বার্তার লেখা")}</span><textarea required value={message} onChange={(event) => { setMessage(event.target.value); setResult([]); setHasAnalyzed(false); }} rows={7} maxLength={12000} placeholder={copy(lang, "Paste the non-sensitive wording of the notice…", "নোটিশের ব্যক্তিগত তথ্যবিহীন অংশ এখানে পেস্ট করুন…")} className="w-full rounded-xl border p-3" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--background)", color: "var(--text-main)" }} /></label>
-        <label className="block space-y-2"><span className="font-semibold">{copy(lang, "Or choose a text file (up to 200 KB)", "অথবা টেক্সট ফাইল বেছে নিন (সর্বোচ্চ ২০০ KB)")}</span><input type="file" accept=".txt,.md,.csv,text/plain" onChange={(event) => void loadFile(event.target.files?.[0])} className="block w-full text-sm" /></label>
+        <label className="block space-y-2"><span className="font-semibold">{copy(lang, "Message or raw email text", "বার্তা বা ইমেইলের লেখা")}</span><textarea required value={message} onChange={(event) => { setMessage(event.target.value); setResult([]); setParsedNotice(null); setHasAnalyzed(false); }} rows={7} maxLength={12000} placeholder={copy(lang, "Paste the rejection SMS, notice, or forwarded .eml email…", "নোটিশ, এসএমএস বা ফরোয়ার্ড করা ইমেইলের লেখা এখানে পেস্ট করুন…")} className="w-full rounded-xl border p-3" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--background)", color: "var(--text-main)" }} /></label>
+        <label className="block space-y-2"><span className="font-semibold">{copy(lang, "Or choose a text / email file (.txt, .md, .csv, .eml up to 200 KB)", "অথবা টেক্সট / ইমেইল ফাইল বেছে নিন (.txt, .md, .csv, .eml সর্বোচ্চ ২০০ KB)")}</span><input type="file" accept=".txt,.md,.csv,.eml,text/plain,message/rfc822" onChange={(event) => void loadFile(event.target.files?.[0])} className="block w-full text-sm" /></label>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <button type="submit" className="inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold text-white" style={{ backgroundColor: "var(--primary-green)" }}><Search className="h-4 w-4" />{copy(lang, "Explain possible reasons", "সম্ভাব্য কারণ দেখুন")}</button>
+        <button type="submit" className="inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold text-white" style={{ backgroundColor: "var(--primary-green)" }}><Search className="h-4 w-4" />{copy(lang, "Parse notice & explain reasons", "নোটিশ বিশ্লেষণ ও কারণ দেখুন")}</button>
       </form>
     </Card>
+    {parsedNotice && (parsedNotice.sender || parsedNotice.subject || parsedNotice.referenceIds.length > 0 || parsedNotice.amountsDetected.length > 0 || piiMaskedCount > 0) && (
+      <Card title={copy(lang, "Extracted Email / Notice Metadata", "ইমেইল / নোটিশ থেকে প্রাপ্ত তথ্য")}>
+        <div className="space-y-2 text-xs">
+          {parsedNotice.sender && <p><strong>From:</strong> {parsedNotice.sender}</p>}
+          {parsedNotice.subject && <p><strong>Subject:</strong> {parsedNotice.subject}</p>}
+          {parsedNotice.date && <p><strong>Date:</strong> {parsedNotice.date}</p>}
+          {parsedNotice.referenceIds.length > 0 && <p><strong>{copy(lang, "Reference IDs:", "রেফারেন্স নম্বর:")}</strong> {parsedNotice.referenceIds.join(", ")}</p>}
+          {parsedNotice.amountsDetected.length > 0 && <p><strong>{copy(lang, "Amounts:", "উল্লেখিত ফি/টাকা:")}</strong> {parsedNotice.amountsDetected.join(", ")}</p>}
+          {piiMaskedCount > 0 && <p className="font-semibold" style={{ color: "var(--primary-green)" }}>{copy(lang, `Privacy Guard: ${piiMaskedCount} personal identifier(s) auto-redacted in browser.`, `গোপনীয়তা সুরক্ষা: ব্রাউজারে ${piiMaskedCount}টি ব্যক্তিগত নম্বর স্বয়ংক্রিয়ভাবে মাস্ক করা হয়েছে।`)}</p>}
+        </div>
+      </Card>
+    )}
     {result.length > 0 ? (
       <Card title={copy(lang, "Possible explanations and next steps", "সম্ভাব্য ব্যাখ্যা ও পরবর্তী ধাপ")}>
         <div className="space-y-3">

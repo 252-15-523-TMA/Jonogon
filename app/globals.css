@@ -84,3 +84,16 @@ input, select, textarea, button {
 .citizen-service-faq[open] .citizen-service-faq-chevron {
   transform: rotate(180deg);
 }
+
+@media print {
+  header,
+  aside,
+  footer,
+  button {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+}

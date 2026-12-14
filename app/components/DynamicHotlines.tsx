@@ -87,6 +87,7 @@ export default function DynamicHotlines({
   const holdTimerRef = useRef<number | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
   const copiedByHoldRef = useRef(false);
+  const lastPointerTypeRef = useRef<string>("mouse");
 
   const clearHoldTimer = useCallback(() => {
     if (holdTimerRef.current !== null) {
@@ -122,7 +123,12 @@ export default function DynamicHotlines({
     onFocus: () => setActiveNum(hl.num),
     onBlur: () => setActiveNum((curr) => (curr === hl.num ? null : curr)),
     onPointerDown: (e: PointerEvent<HTMLAnchorElement>) => {
-      if (e.button !== 0 && e.pointerType === "mouse") return;
+      lastPointerTypeRef.current = e.pointerType || "mouse";
+      if (e.pointerType === "mouse") {
+        // On PC mouse: click copies immediately, no hold timer needed
+        return;
+      }
+      if (e.button !== 0 && e.pointerType !== "touch" && e.pointerType !== "pen") return;
       clearHoldTimer();
       copiedByHoldRef.current = false;
       setActiveNum(hl.num);
@@ -145,6 +151,13 @@ export default function DynamicHotlines({
     },
     onContextMenu: (e: React.MouseEvent<HTMLAnchorElement>) => e.preventDefault(),
     onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
+      // On PC mouse/keyboard: single click immediately copies the hotline number
+      if (lastPointerTypeRef.current === "mouse") {
+        e.preventDefault();
+        void triggerCopy(hl.num);
+        return;
+      }
+      // On touch phone: if copied by holding, prevent dialing; short tap can still dial tel:
       if (copiedByHoldRef.current) {
         e.preventDefault();
         copiedByHoldRef.current = false;
@@ -177,7 +190,7 @@ export default function DynamicHotlines({
                         ? `0 0 14px ${hl.glowRgba}, 0 0 4px ${hl.glowRgba}`
                         : "none",
                     }}
-                    aria-label={`${hl.num} - ${t(hl.titleBn, hl.titleEn)} (${t("কপি করতে ধরে রাখুন", "Hold to copy")})`}
+                    aria-label={`${hl.num} - ${t(hl.titleBn, hl.titleEn)} (${t("কপি করতে ক্লিক বা ধরে রাখুন", "Click or hold to copy")})`}
                   >
                     {hl.num}
                   </a>
@@ -200,7 +213,8 @@ export default function DynamicHotlines({
                           {hl.num}
                         </span>
                         <span className="text-[9px] font-semibold uppercase tracking-wider" style={{ color: "var(--text-subtle)" }}>
-                          {t("কপি করতে ধরে রাখুন", "Hold to copy")}
+                          <span className="hidden md:inline">{t("কপি করতে ক্লিক করুন", "Click to copy")}</span>
+                          <span className="md:hidden">{t("কপি করতে ধরে রাখুন", "Hold to copy")}</span>
                         </span>
                       </div>
                       <p className="mt-0.5 text-[11px] font-bold leading-snug" style={{ color: "var(--text-main)" }}>

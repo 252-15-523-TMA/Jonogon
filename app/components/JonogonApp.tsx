@@ -31,7 +31,6 @@ import {
   HeartHandshake,
   Bot,
   Check,
-  PhoneCall,
   Lock,
   Eye,
   RefreshCw,
@@ -66,6 +65,7 @@ import BazaarWatchView from "./BazaarWatchView";
 import DocumentCheckerView from "./DocumentCheckerView";
 import DocumentGraphView from "./DocumentGraphView";
 import CivicAnalyticsDashboard from "./CivicAnalyticsDashboard";
+import DynamicHotlines from "./DynamicHotlines";
 import OpenDataObservatoryView from "./OpenDataObservatoryView";
 import { sanitizePII } from "@/lib/pii-sanitizer";
 import { toCSV } from "@/lib/formats";
@@ -1399,22 +1399,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
             <div className="text-[10px] font-bold uppercase mb-2" style={{ color: "var(--text-subtle)" }}>
               {t("জরুরি জাতীয় হেল্পলাইনসমূহ", "National Emergency Helplines")}
             </div>
-            <div className="grid grid-cols-3 gap-1.5 text-center">
-              {[
-                { num: "999", labelBn: "জরুরি সেবা", labelEn: "Emergency", color: "bg-red-500/10 text-red-600 border-red-200" },
-                { num: "333", labelBn: "নাগরিক সেবা", labelEn: "Gov Info", color: "bg-emerald-500/10 text-emerald-600 border-emerald-200" },
-                { num: "106", labelBn: "দুদক হটলাইন", labelEn: "Anti-Bribery", color: "bg-amber-500/10 text-amber-600 border-amber-200" },
-              ].map((hl) => (
-                <a
-                  key={hl.num}
-                  href={`tel:${hl.num}`}
-                  className={`p-1.5 rounded-lg border text-center transition-transform hover:scale-105 ${hl.color}`}
-                >
-                  <div className="text-xs font-black">{hl.num}</div>
-                  <div className="text-[9px] font-medium leading-tight">{lang === "bn" ? hl.labelBn : hl.labelEn}</div>
-                </a>
-              ))}
-            </div>
+            <DynamicHotlines lang={lang} variant="drawer" />
           </div>
         </div>
             </div>
@@ -1480,10 +1465,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
               <button type="button" onClick={() => setIsPublicSearchOpen(true)} className="inline-flex items-center rounded-lg p-1 transition-colors hover:bg-black/5 dark:hover:bg-white/5" style={{ color: "var(--text-main)" }} aria-label={t("সরকারি সেবা খুঁজুন", "Search public services")} title={t("সরকারি সেবা খুঁজুন", "Search public services")}>
                 <Search className="h-4 w-4" />
               </button>
-              <span className="flex items-center gap-1.5 font-semibold" style={{ color: "var(--alert-red)" }}>
-                <PhoneCall className="w-3.5 h-3.5" />
-                <span>{t("জরুরি হটলাইন: 999 | 333 | 106", "Hotlines: 999 | 333 | 106")}</span>
-              </span>
+              <DynamicHotlines lang={lang} variant="header" />
             </div>
 
             <div className="flex items-center space-x-2 border-l pl-3" style={{ borderColor: "var(--border-color)" }}>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -69,6 +69,42 @@ import DynamicHotlines from "./DynamicHotlines";
 import OpenDataObservatoryView from "./OpenDataObservatoryView";
 import { sanitizePII } from "@/lib/pii-sanitizer";
 import { toCSV } from "@/lib/formats";
+
+const THEME_STORAGE_KEY = "jonogon-theme";
+const THEME_CHANGE_EVENT = "jonogon-theme-change";
+let inMemoryDarkMode = false;
+
+function subscribeToDarkMode(onChange: () => void) {
+  window.addEventListener(THEME_CHANGE_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(THEME_CHANGE_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function getDarkModeSnapshot() {
+  try {
+    const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return savedTheme === null ? inMemoryDarkMode : savedTheme === "dark";
+  } catch {
+    return inMemoryDarkMode;
+  }
+}
+
+function getServerDarkModeSnapshot() {
+  return false;
+}
+
+function saveDarkModePreference(darkMode: boolean) {
+  inMemoryDarkMode = darkMode;
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, darkMode ? "dark" : "light");
+  } catch {
+    // The theme still works for this session when storage is unavailable.
+  }
+  window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
+}
 
 export type FeaturePage =
   | "transport-info"
@@ -653,7 +689,7 @@ const FEATURE_SEARCH_ENTRIES: PublicServiceSearchItem[] = [
 export default function JonogonApp({ initialPage = "home", initialServiceId }: { initialPage?: JonogonPage; initialServiceId?: string }) {
   const router = useRouter();
   const [lang, setLang] = useState<"bn" | "en">("bn");
-  const [darkMode, setDarkMode] = useState(false);
+  const darkMode = useSyncExternalStore(subscribeToDarkMode, getDarkModeSnapshot, getServerDarkModeSnapshot);
   const [activePortal, setActivePortal] = useState<"citizen" | "gov">(initialPage === "govcopilot" ? "gov" : "citizen");
   const [selectedReportForInspect, setSelectedReportForInspect] = useState<CivicReport | null>(null);
 
@@ -930,13 +966,8 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
     return () => window.removeEventListener("keydown", handleMenuKeyDown);
   }, [isSideMenuOpen]);
 
-  // Sync dark mode class
   useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
+    document.documentElement.classList.toggle("dark", darkMode);
   }, [darkMode]);
 
   // Submit Civic Signal Report (with PII sanitization & local persistence)
@@ -1442,7 +1473,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
             <span>{t("গণপ্রজাতন্ত্রী বাংলাদেশ সরকারের ডিজিটাল নাগরিক প্ল্যাটফর্ম", "Government of the People's Republic of Bangladesh Civic Infrastructure")}</span>
           </div>
           
-          <div className="flex items-center space-x-3 sm:space-x-4">
+          <div className="ml-auto flex items-center space-x-3 sm:space-x-4">
             <div className="flex items-center gap-2.5">
               <div className="relative" ref={settingsMenuRef}>
                 <button type="button" onClick={() => setIsSettingsOpen((open) => !open)} className="inline-flex items-center rounded-lg p-1 transition-colors hover:bg-black/5 dark:hover:bg-white/5" style={{ color: "var(--text-main)" }} aria-label={t("সেটিংস খুলুন", "Open settings")} title={t("সেটিংস", "Settings")} aria-haspopup="menu" aria-expanded={isSettingsOpen}>
@@ -1485,7 +1516,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
 
               {/* Dark Mode Switcher */}
               <button
-                onClick={() => setDarkMode(!darkMode)}
+                onClick={() => saveDarkModePreference(!darkMode)}
                 className="p-1 rounded border transition-colors"
                 style={{ borderColor: "var(--border-color)", color: "var(--text-main)" }}
                 aria-label="Toggle theme"

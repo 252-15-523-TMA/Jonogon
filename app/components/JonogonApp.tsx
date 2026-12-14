@@ -1561,7 +1561,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
           </div>
 
           <HomeNavigationLink className="col-span-2 row-start-2 inline-flex min-h-11 min-w-24 items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition hover:bg-black/5 active:scale-[0.98] dark:hover:bg-white/5 sm:col-span-1 sm:col-start-2 sm:row-start-1" style={{ color: "var(--primary-green)" }} aria-label={t("হোম পেজে যান", "Go to home page")} aria-current={activePage === "home" ? "page" : undefined}>
-            <svg viewBox="0 0 40 40" className="h-7 w-7 sm:h-8 sm:w-8" aria-hidden="true">
+            <svg viewBox="0 0 40 40" className="shapla-white-glow h-7 w-7 sm:h-8 sm:w-8" aria-hidden="true">
               <path d="M20 4c-5 6-6 12 0 18 6-6 5-12 0-18Z" fill="#fff" stroke="#15966f" strokeWidth="1.4" />
               <path d="M9 11c0 7 3 11 11 13-1-7-4-11-11-13Zm22 0c-7 2-10 6-11 13 8-2 11-6 11-13Z" fill="#fff" stroke="#15966f" strokeWidth="1.4" />
               <path d="M5 21c6-1 11 1 15 6 4-5 9-7 15-6-3 7-8 10-15 10S8 28 5 21Z" fill="#fff" stroke="#15966f" strokeWidth="1.4" />
@@ -3107,10 +3107,10 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
           <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 text-xs sm:text-sm font-semibold" style={{ color: "var(--text-main)" }}>
             <span>Government&apos;s Right Hand is now</span>
             <span
-              className="active-badge-glow inline-flex items-center gap-1.5 rounded-lg border border-emerald-300/80 px-3 py-1 text-xs font-extrabold tracking-wide text-white"
-              style={{ background: "linear-gradient(135deg, #059669 0%, #10B981 100%)" }}
+              className="active-badge-glow inline-flex items-center gap-2 rounded-lg border px-3 py-1 text-xs font-extrabold tracking-wide text-white"
+              style={{ background: "linear-gradient(135deg, #047857 0%, #10B981 100%)" }}
             >
-              <span className="h-2 w-2 rounded-full bg-white animate-pulse shadow-[0_0_6px_#ffffff]" />
+              <span className="active-dot-glow h-2 w-2 rounded-full" />
               Active
             </span>
           </div>

@@ -182,10 +182,10 @@ export default function DynamicHotlines({
                 <div key={hl.num} className="relative inline-flex items-center">
                   <a
                     {...getHotlineProps(hl)}
-                    className={`select-none rounded-md border px-1.5 py-0.5 text-[11px] font-extrabold transition-all duration-200 cursor-pointer ${hl.pillClass}`}
+                    className={`select-none rounded-md border px-1.5 py-0.5 text-[11px] font-extrabold transition-[box-shadow,border-color,background-color] duration-200 cursor-pointer ${hl.pillClass}`}
                     style={{
                       WebkitTouchCallout: "none",
-                      transform: isHighlighted ? "scale(1.08)" : "scale(1)",
+                      borderColor: isHighlighted ? hl.accentHex : undefined,
                       boxShadow: isHighlighted
                         ? `0 0 14px ${hl.glowRgba}, 0 0 4px ${hl.glowRgba}`
                         : "none",
@@ -231,7 +231,13 @@ export default function DynamicHotlines({
           </div>
         </div>
       ) : (
-        <div className="w-full space-y-2">
+        <div
+          className="w-full space-y-2"
+          onMouseLeave={() => {
+            setActiveNum(null);
+            clearHoldTimer();
+          }}
+        >
           <div className="grid grid-cols-3 gap-1.5 text-center">
             {NATIONAL_HOTLINES.map((hl) => {
               const isHighlighted = activeNum === hl.num || holdingNum === hl.num;
@@ -239,10 +245,10 @@ export default function DynamicHotlines({
                 <a
                   key={hl.num}
                   {...getHotlineProps(hl)}
-                  className={`block select-none p-1.5 rounded-lg border text-center transition-all duration-200 cursor-pointer ${hl.pillClass}`}
+                  className={`block select-none p-1.5 rounded-lg border text-center transition-[box-shadow,border-color,background-color] duration-200 cursor-pointer ${hl.pillClass}`}
                   style={{
                     WebkitTouchCallout: "none",
-                    transform: isHighlighted ? "scale(1.06)" : "scale(1)",
+                    borderColor: isHighlighted ? hl.accentHex : undefined,
                     boxShadow: isHighlighted ? `0 0 14px ${hl.glowRgba}` : "none",
                   }}
                 >
@@ -255,24 +261,41 @@ export default function DynamicHotlines({
             })}
           </div>
 
-          {activeEntry && (
-            <div
-              className="rounded-lg border px-2.5 py-1.5 text-[10px] transition-all"
-              style={{
-                backgroundColor: "var(--surface)",
-                borderColor: activeEntry.accentHex,
-                boxShadow: `0 0 10px ${activeEntry.glowRgba}`,
-              }}
-            >
-              <span className="font-black" style={{ color: activeEntry.accentHex }}>
-                {activeEntry.num}:
-              </span>{" "}
-              <span className="font-semibold" style={{ color: "var(--text-main)" }}>
-                {t(activeEntry.titleBn, activeEntry.titleEn)}
-              </span>{" "}
-              <span style={{ color: "var(--text-muted)" }}>— {t(activeEntry.descBn, activeEntry.descEn)}</span>
-            </div>
-          )}
+          {/* Fixed-height info slot prevents layout jump & hover flicker inside the drawer */}
+          <div
+            className="h-[52px] flex flex-col justify-center rounded-lg border px-2.5 py-1.5 text-[10px] transition-[border-color,box-shadow] duration-200 overflow-hidden"
+            style={{
+              backgroundColor: "var(--surface)",
+              borderColor: activeEntry ? activeEntry.accentHex : "var(--border-color)",
+              boxShadow: activeEntry ? `0 0 10px ${activeEntry.glowRgba}` : "none",
+            }}
+          >
+            {activeEntry ? (
+              <>
+                <div className="flex items-center justify-between gap-1.5 truncate">
+                  <span className="font-bold truncate" style={{ color: activeEntry.accentHex }}>
+                    {activeEntry.num} · {t(activeEntry.titleBn, activeEntry.titleEn)}
+                  </span>
+                  <span className="shrink-0 text-[9px] font-semibold" style={{ color: "var(--text-subtle)" }}>
+                    <span className="hidden md:inline">{t("ক্লিকে কপি", "Click")}</span>
+                    <span className="md:hidden">{t("ধরে কপি", "Hold")}</span>
+                  </span>
+                </div>
+                <div className="truncate text-[9.5px]" style={{ color: "var(--text-muted)" }}>
+                  {t(activeEntry.descBn, activeEntry.descEn)}
+                </div>
+              </>
+            ) : (
+              <div className="text-center text-[10px]" style={{ color: "var(--text-muted)" }}>
+                <span className="hidden md:inline">
+                  {t("বিস্তারিত দেখতে হটলাইনে মাউস রাখুন; কপি করতে ক্লিক করুন", "Hover a hotline for details; click to copy")}
+                </span>
+                <span className="md:hidden">
+                  {t("বিস্তারিত দেখতে ও কপি করতে হটলাইন ধরে রাখুন", "Hold a hotline for details & to copy")}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

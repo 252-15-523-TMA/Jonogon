@@ -1,6 +1,7 @@
-import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import JonogonApp, { type JonogonPage } from "../components/JonogonApp";
+
+export const instant = false;
 
 const publicPages = new Set<JonogonPage>([
   "transport-info",
@@ -29,22 +30,8 @@ const publicPages = new Set<JonogonPage>([
   "open-data",
 ]);
 
-async function SectionPageContent({ params }: { params: Promise<{ section: string }> }) {
+export default async function SectionPage({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
   if (!publicPages.has(section as JonogonPage)) notFound();
   return <JonogonApp key={section} initialPage={section as JonogonPage} />;
-}
-
-export default function SectionPage({ params }: { params: Promise<{ section: string }> }) {
-  return (
-    <Suspense
-      fallback={
-        <main className="grid min-h-screen place-items-center" role="status" aria-label="Loading service">
-          <span className="h-8 w-8 animate-spin rounded-full border-4 border-current border-r-transparent" />
-        </main>
-      }
-    >
-      <SectionPageContent params={params} />
-    </Suspense>
-  );
 }

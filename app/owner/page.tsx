@@ -1,9 +1,10 @@
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import JonogonApp from "../components/JonogonApp";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/server";
 
-async function OwnerPageContent() {
+export const instant = false;
+
+export default async function OwnerPage() {
   if (!isSupabaseConfigured()) return <JonogonApp initialPage="owner-setup" />;
 
   const supabase = await createClient();
@@ -19,18 +20,4 @@ async function OwnerPageContent() {
   if (error || profile?.role !== "owner") redirect("/");
 
   return <JonogonApp initialPage="owner" />;
-}
-
-export default function OwnerPage() {
-  return (
-    <Suspense
-      fallback={
-        <main className="grid min-h-screen place-items-center" role="status" aria-label="Checking owner access">
-          <span className="h-8 w-8 animate-spin rounded-full border-4 border-current border-r-transparent" />
-        </main>
-      }
-    >
-      <OwnerPageContent />
-    </Suspense>
-  );
 }

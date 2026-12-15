@@ -154,8 +154,7 @@ const isOfficialServicePage = (page: JonogonPage): page is OfficialServicePage =
 
 type HomeNavigationLinkProps = Omit<React.ComponentProps<"a">, "href">;
 function HomeNavigationLink(props: HomeNavigationLinkProps) {
-  // eslint-disable-next-line @next/next/no-html-link-for-pages -- Force a fresh root document so stale service-page state cannot persist.
-  return <a href="/" {...props} />;
+  return <Link href="/" {...props} />;
 }
 
 // Mock Civic Reports with Full Bilingual Schema
@@ -690,10 +689,10 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
   const router = useRouter();
   const [lang, setLang] = useState<"bn" | "en">("bn");
   const darkMode = useSyncExternalStore(subscribeToDarkMode, getDarkModeSnapshot, getServerDarkModeSnapshot);
-  const [activePortal, setActivePortal] = useState<"citizen" | "gov">(initialPage === "govcopilot" ? "gov" : "citizen");
+  const activePortal = initialPage === "govcopilot" ? "gov" : "citizen";
   const [selectedReportForInspect, setSelectedReportForInspect] = useState<CivicReport | null>(null);
 
-  const [activePage, setActivePage] = useState<JonogonPage>(initialPage);
+  const activePage = initialPage;
   const [activeServiceId, setActiveServiceId] = useState(initialServiceId ?? "");
   const [accountUser, setAccountUser] = useState<{ id: string; email?: string; nickname?: string; avatarUrl?: string; role?: string } | null>(null);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
@@ -720,23 +719,13 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
     if (activePage !== "home") cancelHomeVoiceInput();
   }, [activePage, cancelHomeVoiceInput]);
 
-  const prepareNavigation = (page: JonogonPage) => {
-    setActivePage(page);
-    if (isFeaturePage(page)) {
-      setActivePortal("citizen");
-      setIsFeatureMenuOpen(true);
-    } else if (page === "govcopilot") {
-      setActivePortal("gov");
-      setIsFeatureMenuOpen(true);
-    } else if (page === "home") {
-      setActivePortal("citizen");
-    }
+  const prepareNavigation = () => {
     setIsSideMenuOpen(false);
     setIsSettingsOpen(false);
   };
 
   const navigateTo = (page: JonogonPage) => {
-    prepareNavigation(page);
+    prepareNavigation();
     router.push(page === "home" ? "/" : `/${page}`);
   };
 
@@ -744,8 +733,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
     if (prompt?.trim()) {
       try { window.sessionStorage.setItem(CITIZEN_CHAT_PENDING_PROMPT_KEY, prompt.trim()); } catch { /* The chat page remains available if session storage is disabled. */ }
     }
-    setIsSideMenuOpen(false);
-    setIsSettingsOpen(false);
+    prepareNavigation();
     router.push("/chat");
   };
 
@@ -1195,7 +1183,6 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
 
   const openCarouselItem = (item: PublicServiceSearchItem) => {
     if (item.serviceId && item.id === `service-${item.serviceId}`) {
-      setActivePage("citizen-service");
       setActiveServiceId(item.serviceId);
       setIsSideMenuOpen(false);
       setIsSettingsOpen(false);
@@ -1300,8 +1287,9 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
             <div className="px-2 py-1 text-[10px] font-bold tracking-wider uppercase" style={{ color: "var(--text-subtle)" }}>
               {t("বিশেষ গণপরিবহন সেবা", "Featured Transit Intelligence")}
             </div>
-            <button
-              onClick={() => navigateTo("transport-info")}
+            <Link
+              href="/transport-info"
+              onNavigate={prepareNavigation}
               className="w-full mt-1.5 p-3 rounded-xl border text-left transition-all hover:shadow-sm active:scale-[0.99] flex items-center justify-between group cursor-pointer"
               style={{
                 backgroundColor: activePage === "transport-info" ? "var(--primary-green-light)" : "var(--background)",
@@ -1328,7 +1316,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 opacity-60 group-hover:opacity-100 transition-opacity" style={{ color: "var(--primary-green)" }} />
-            </button>
+            </Link>
           </div>
 
           <button
@@ -1370,9 +1358,10 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                 const IconComponent = item.icon;
                 const isItemActive = activePage === item.id;
                 return (
-                  <button
+                  <Link
                     key={item.id}
-                    onClick={() => navigateTo(item.id as FeaturePage)}
+                    href={`/${item.id}`}
+                    onNavigate={prepareNavigation}
                     className={`w-full p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 cursor-pointer ${
                       isItemActive ? "font-bold shadow-xs" : "opacity-85 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/5"
                     }`}
@@ -1387,7 +1376,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                       <div className="text-xs truncate">{item.label}</div>
                       <div className="text-[10px] opacity-75 truncate" style={{ color: "var(--text-muted)" }}>{item.desc}</div>
                     </div>
-                  </button>
+                  </Link>
                 );
               })}
             </div>
@@ -1398,8 +1387,9 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
             <div className="px-2 py-1 text-[10px] font-bold tracking-wider uppercase" style={{ color: "var(--text-subtle)" }}>
               {t("প্রশাসন ও অডিট", "Administration & Audit")}
             </div>
-            <button
-              onClick={() => navigateTo("govcopilot")}
+            <Link
+              href="/govcopilot"
+              onNavigate={prepareNavigation}
               className={`w-full mt-1 p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 cursor-pointer ${
                 activePortal === "gov" ? "font-bold shadow-xs" : "opacity-85 hover:opacity-100"
               }`}
@@ -1416,16 +1406,17 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                   {t("নমুনা তথ্য; সরকারি সিস্টেমে সংযুক্ত নয়", "Sample data; not connected to government systems")}
                 </div>
               </div>
-            </button>
+            </Link>
             {accountUser?.role === "owner" && (
-              <button
-                onClick={() => navigateTo("owner")}
+              <Link
+                href="/owner"
+                onNavigate={prepareNavigation}
                 className="w-full mt-1 p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5"
                 style={{ borderColor: "var(--border-color)", backgroundColor: "var(--background)", color: "var(--text-main)" }}
               >
                 <ShieldCheck className="w-4 h-4 flex-shrink-0" style={{ color: "var(--primary-green)" }} />
                 <span className="text-xs font-semibold">{t("সাইট মালিক প্যানেল", "Site Owner Panel")}</span>
-              </button>
+              </Link>
             )}
           </div>
 
@@ -1442,23 +1433,23 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
 
         {/* Fixed account and feedback actions at the bottom of the drawer */}
         <div className="space-y-2 border-t p-3" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--background)" }}>
-          <button onClick={() => navigateTo("feedback")} className="w-full rounded-xl border px-3 py-2.5 text-left text-xs font-semibold flex items-center gap-2" style={{ borderColor: "var(--border-color)", color: "var(--text-main)", backgroundColor: "var(--surface)" }}>
+          <Link href="/feedback" onNavigate={prepareNavigation} className="w-full rounded-xl border px-3 py-2.5 text-left text-xs font-semibold flex items-center gap-2" style={{ borderColor: "var(--border-color)", color: "var(--text-main)", backgroundColor: "var(--surface)" }}>
             <Send className="h-4 w-4" style={{ color: "var(--primary-green)" }} />
             {t("মতামত ও উন্নতির পরামর্শ", "Feedback & suggestions")}
-          </button>
+          </Link>
           {accountUser ? (
             <>
-              <button onClick={() => navigateTo("profile")} className="w-full rounded-xl border px-3 py-2 text-left text-xs font-semibold flex items-center gap-2" style={{ borderColor: "var(--border-color)", color: "var(--text-main)" }}>
+              <Link href="/profile" onNavigate={prepareNavigation} className="w-full rounded-xl border px-3 py-2 text-left text-xs font-semibold flex items-center gap-2" style={{ borderColor: "var(--border-color)", color: "var(--text-main)" }}>
                 <UserRound className="h-4 w-4" />{t("আমার প্রোফাইল", "My profile")}
-              </button>
+              </Link>
               <button onClick={() => void handleSignOut()} className="w-full rounded-xl px-3 py-2.5 text-left text-xs font-bold text-white flex items-center gap-2" style={{ backgroundColor: "#B4232D" }}>
                 <LogOut className="h-4 w-4" />{t("লগ আউট", "Log out")}
               </button>
             </>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => navigateTo("login")} className="rounded-xl px-3 py-2.5 text-xs font-bold text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: "var(--primary-green)" }}><LogIn className="h-3.5 w-3.5" />{t("লগইন", "Log in")}</button>
-              <button onClick={() => navigateTo("signup")} className="rounded-xl px-3 py-2.5 text-xs font-bold text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: "#1D5EAA" }}><UserPlus className="h-3.5 w-3.5" />{t("সাইন আপ", "Sign up")}</button>
+              <Link href="/login" prefetch onNavigate={prepareNavigation} className="rounded-xl px-3 py-2.5 text-xs font-bold text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: "var(--primary-green)" }}><LogIn className="h-3.5 w-3.5" />{t("লগইন", "Log in")}</Link>
+              <Link href="/signup" prefetch onNavigate={prepareNavigation} className="rounded-xl px-3 py-2.5 text-xs font-bold text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: "#1D5EAA" }}><UserPlus className="h-3.5 w-3.5" />{t("সাইন আপ", "Sign up")}</Link>
             </div>
           )}
           <div className="flex items-center justify-between px-1 pt-1 text-[10px]" style={{ color: "var(--text-muted)" }}>
@@ -1485,12 +1476,12 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                 </button>
                 {isSettingsOpen && <div role="menu" aria-label={t("সেটিংস", "Settings")} className="absolute right-0 top-full z-40 mt-2 w-56 rounded-xl border p-1.5 shadow-xl" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)", color: "var(--text-main)" }}>
                   <p className="px-2.5 pb-1.5 pt-2 text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: "var(--text-subtle)" }}>{t("সেটিংস", "Settings")}</p>
-                  <button type="button" role="menuitem" onClick={() => openCitizenChat()} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition hover:bg-black/5 dark:hover:bg-white/5">
+                  <Link href="/chat" onNavigate={prepareNavigation} role="menuitem" className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition hover:bg-black/5 dark:hover:bg-white/5">
                     <History className="h-4 w-4" style={{ color: "var(--primary-green)" }} />{t("চ্যাটের ইতিহাস", "Chat history")}
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => navigateTo("profile")} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition hover:bg-black/5 dark:hover:bg-white/5">
+                  </Link>
+                  <Link href="/profile" onNavigate={prepareNavigation} role="menuitem" className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition hover:bg-black/5 dark:hover:bg-white/5">
                     <UserRound className="h-4 w-4" style={{ color: "var(--primary-green)" }} />{t("প্রোফাইল সম্পাদনা", "Edit profile")}
-                  </button>
+                  </Link>
                 </div>}
               </div>
               <Link href="/notifications" className="relative inline-flex items-center rounded-lg p-1 transition-colors hover:bg-black/5 dark:hover:bg-white/5" style={{ color: "var(--text-main)" }} aria-label={t("নোটিফিকেশন খুলুন", "Open notifications")} title={t("নোটিফিকেশন", "Notifications")}>
@@ -1595,8 +1586,8 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
               </Link>
             ) : (
               <>
-                <button onClick={() => navigateTo("login")} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-white" style={{ backgroundColor: "var(--primary-green)" }}><LogIn className="h-3.5 w-3.5" />{t("লগইন", "Log in")}</button>
-                <button onClick={() => navigateTo("signup")} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-white" style={{ backgroundColor: "#1D5EAA" }}><UserPlus className="h-3.5 w-3.5" />{t("সাইন আপ", "Sign up")}</button>
+                <Link href="/login" prefetch onNavigate={prepareNavigation} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-white" style={{ backgroundColor: "var(--primary-green)" }}><LogIn className="h-3.5 w-3.5" />{t("লগইন", "Log in")}</Link>
+                <Link href="/signup" prefetch onNavigate={prepareNavigation} className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-white" style={{ backgroundColor: "#1D5EAA" }}><UserPlus className="h-3.5 w-3.5" />{t("সাইন আপ", "Sign up")}</Link>
               </>
             )}
           </div>
@@ -1623,7 +1614,8 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
               <Link
                 key={navItem.id}
                 href={navItem.href}
-                onNavigate={() => prepareNavigation(navItem.id as JonogonPage)}
+                prefetch
+                onNavigate={prepareNavigation}
                 aria-current={navItem.active ? "page" : undefined}
                 className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition cursor-pointer ${
                   navItem.active ? "text-white shadow-xs" : "border hover:opacity-80"

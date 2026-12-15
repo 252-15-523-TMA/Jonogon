@@ -309,7 +309,7 @@ export default function DocsPage() {
                     ["Provider", "Cloudflare Workers AI"],
                     ["Context sent", "Up to 16 messages; 24,000 characters total"],
                     ["Input cap", "6,000 characters per message"],
-                    ["Response cap", "800 tokens"],
+                    ["Response cap", "Up to 2,400 tokens per turn (with automatic continuation)"],
                     ["App rate limit", "10 requests per minute per function instance"],
                   ].map(([term, value]) => <div key={term} className="flex flex-col gap-1 border-t border-[var(--border-subtle)] pt-3 sm:flex-row sm:justify-between sm:gap-4"><dt className="font-semibold text-[var(--text-muted)]">{term}</dt><dd className="sm:text-right">{value}</dd></div>)}
                 </dl>

@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { ArrowUp, BookOpenText, Cloud, CloudCheck, Landmark, LoaderCircle, MessageSquare, Mic, MicOff, Plus, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowUp, BookOpenText, Check, Cloud, CloudCheck, Copy, Landmark, LoaderCircle, MessageSquare, Mic, MicOff, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { useCitizenVoiceInput } from "./useCitizenVoiceInput";
 
 type Language = "bn" | "en";
 type Citation = { id: string; titleEn: string; titleBn: string; url: string; score: number; method: string };
-type Message = { id: string; role: "user" | "assistant"; text: string; createdAt: number; citations?: Citation[]; piiRedacted?: number };
+type Message = { id: string; role: "user" | "assistant"; text: string; createdAt: number; citations?: Citation[]; piiRedacted?: number; truncated?: boolean };
 type Conversation = { id: string; title: string; messages: Message[]; updatedAt: number };
 type Account = { id: string; email: string };
 
@@ -68,11 +68,112 @@ function decodeAccountRows(rows: unknown): Conversation[] {
   }).slice(0, MAX_SAVED_CONVERSATIONS);
 }
 
-function MessageText({ text }: { text: string }) {
-  const pieces = text.split(/(https?:\/\/[^\s)]+)/g);
-  return <span className="whitespace-pre-wrap break-words">{pieces.map((piece, index) => /^https?:\/\//.test(piece)
-    ? <a key={index} href={piece} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" style={{ color: "var(--primary-green)" }}>{piece}</a>
-    : <span key={index}>{piece}</span>)}</span>;
+function renderInlineMarkdown(line: string) {
+  const tokenPattern = /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>()]+|\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+  const parts = line.split(tokenPattern);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    const mdLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (mdLink) {
+      return (
+        <a key={idx} href={mdLink[2]} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2" style={{ color: "var(--primary-green)" }}>
+          {mdLink[1]}
+        </a>
+      );
+    }
+    if (/^https?:\/\//.test(part)) {
+      const cleanUrl = part.replace(/[.,;:!?]+$/, "");
+      const trailing = part.slice(cleanUrl.length);
+      return (
+        <span key={idx}>
+          <a href={cleanUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 break-all" style={{ color: "var(--primary-green)" }}>
+            {cleanUrl}
+          </a>
+          {trailing}
+        </span>
+      );
+    }
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={idx} className="font-bold">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return <code key={idx} className="rounded px-1 py-0.5 font-mono text-[12px] bg-black/5 dark:bg-white/10">{part.slice(1, -1)}</code>;
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={idx} className="italic">{part.slice(1, -1)}</em>;
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+function MessageText({ text, role }: { text: string; role: "user" | "assistant" }) {
+  if (role === "user") {
+    return <span className="whitespace-pre-wrap break-words">{text}</span>;
+  }
+
+  const lines = text.split(/\r?\n/);
+  const blocks: React.ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const trimmed = lines[i].trim();
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+
+    const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    if (headingMatch) {
+      blocks.push(
+        <h4 key={`h-${i}`} className="mt-2.5 mb-1 text-sm font-extrabold first:mt-0" style={{ color: "var(--primary-green)" }}>
+          {renderInlineMarkdown(headingMatch[2])}
+        </h4>
+      );
+      i += 1;
+      continue;
+    }
+
+    if (/^[-*•]\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^[-*•]\s+/, ""));
+        i += 1;
+      }
+      blocks.push(
+        <ul key={`ul-${i}`} className="my-1.5 list-disc space-y-1 pl-5">
+          {items.map((item, idx) => (
+            <li key={idx} className="leading-relaxed">{renderInlineMarkdown(item)}</li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    if (/^\d+[.)]\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+[.)]\s+/, ""));
+        i += 1;
+      }
+      blocks.push(
+        <ol key={`ol-${i}`} className="my-1.5 list-decimal space-y-1.5 pl-5">
+          {items.map((item, idx) => (
+            <li key={idx} className="leading-relaxed">{renderInlineMarkdown(item)}</li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    blocks.push(
+      <p key={`p-${i}`} className="my-1.5 leading-relaxed first:mt-0 last:mb-0">
+        {renderInlineMarkdown(trimmed)}
+      </p>
+    );
+    i += 1;
+  }
+
+  return <div className="space-y-0.5 break-words">{blocks}</div>;
 }
 
 export default function CitizenAIChat({ lang, nickname }: { lang: Language; nickname?: string }) {
@@ -87,6 +188,7 @@ export default function CitizenAIChat({ lang, nickname }: { lang: Language; nick
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
+  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const voiceInput = useCitizenVoiceInput(lang, (transcript) => setDraft((current) => current.trim() ? `${current.trim()} ${transcript}` : transcript));
   const { isRecording, isTranscribing, notice: voiceNotice, setNotice: setVoiceNotice, voiceLang, toggleVoiceLang, toggle: toggleVoice, cancel: cancelVoice } = voiceInput;
   const pendingInitialPromptRef = useRef<string | null>(null);
@@ -297,7 +399,7 @@ export default function CitizenAIChat({ lang, nickname }: { lang: Language; nick
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: nextMessages.slice(-16).map(({ role, text: content }) => ({ role, content })) }),
       });
-      const payload = await response.json().catch(() => ({})) as { text?: string; code?: string; citations?: Citation[]; piiRedacted?: number };
+      const payload = await response.json().catch(() => ({})) as { text?: string; code?: string; truncated?: boolean; citations?: Citation[]; piiRedacted?: number };
       if (!response.ok || !payload.text) {
         if (payload.code === "not_configured") throw new Error(translate(lang, "Cloudflare Workers AI এখনো সাইটে সেট করা হয়নি। সাইট মালিককে Cloudflare account ID ও Workers AI API token নিরাপদে যোগ করতে হবে।", "Cloudflare Workers AI is not configured yet. The site owner needs to add the Cloudflare account ID and Workers AI API token securely."));
         if (payload.code === "rate_limited") throw new Error(translate(lang, "এই নেটওয়ার্ক থেকে অনেক বার্তা পাঠানো হয়েছে। এক মিনিট পরে আবার চেষ্টা করুন।", "Too many messages came from this network. Please wait about a minute and try again."));
@@ -310,7 +412,7 @@ export default function CitizenAIChat({ lang, nickname }: { lang: Language; nick
         if (response.status === 429) throw new Error(translate(lang, "অনেক অনুরোধ এসেছে। একটু পরে আবার চেষ্টা করুন।", "Too many requests. Please try again shortly."));
         throw new Error(translate(lang, "উত্তর পাওয়া যায়নি। আবার চেষ্টা করুন।", "No answer was received. Please try again."));
       }
-      const assistantMessage: Message = { id: newId(), role: "assistant", text: payload.text, createdAt: Date.now(), citations: payload.citations, piiRedacted: payload.piiRedacted };
+      const assistantMessage: Message = { id: newId(), role: "assistant", text: payload.text, createdAt: Date.now(), citations: payload.citations, piiRedacted: payload.piiRedacted, truncated: payload.truncated };
       setConversations((items) => {
         const current = items.find((item) => item.id === conversationId);
         if (!current) return items;
@@ -398,8 +500,42 @@ export default function CitizenAIChat({ lang, nickname }: { lang: Language; nick
             {activeConversation?.messages.length ? activeConversation.messages.map((message) => (
               <div key={message.id} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                 <div className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-6 ${message.role === "user" ? "rounded-br-md text-white" : "rounded-bl-md border"}`} style={message.role === "user" ? { backgroundColor: "var(--primary-green)" } : { borderColor: "var(--border-color)", backgroundColor: "var(--background)", color: "var(--text-main)" }}>
-                  {message.role === "assistant" && <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide" style={{ color: "var(--primary-green)" }}><Landmark className="h-3.5 w-3.5" />{translate(lang, "নাগরিক সেবা সহায়ক", "Citizen Service Guide")}</span>}
-                  <MessageText text={message.text} />
+                  {message.role === "assistant" && (
+                    <div className="mb-1.5 flex items-center justify-between gap-3">
+                      <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide" style={{ color: "var(--primary-green)" }}>
+                        <Landmark className="h-3.5 w-3.5" />
+                        {translate(lang, "নাগরিক সেবা সহায়ক", "Citizen Service Guide")}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(message.text);
+                          setCopiedMessageId(message.id);
+                          window.setTimeout(() => setCopiedMessageId((curr) => (curr === message.id ? null : curr)), 1800);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition hover:bg-black/5 dark:hover:bg-white/10"
+                        style={{ color: "var(--text-muted)" }}
+                        title={translate(lang, "উত্তর কপি করুন", "Copy answer")}
+                      >
+                        {copiedMessageId === message.id ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                        <span>{copiedMessageId === message.id ? translate(lang, "কপি হয়েছে", "Copied") : translate(lang, "কপি", "Copy")}</span>
+                      </button>
+                    </div>
+                  )}
+                  <MessageText text={message.text} role={message.role} />
+                  {message.role === "assistant" && message.truncated && (
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        disabled={isSending}
+                        onClick={() => void submitMessage(undefined, translate(lang, "আগের উত্তরটির বাকি অংশ সম্পূর্ণ করুন।", "Please continue and complete your previous answer."))}
+                        className="rounded-lg border px-2.5 py-1 text-[11px] font-bold transition hover:opacity-80 disabled:opacity-50"
+                        style={{ borderColor: "var(--primary-green)", backgroundColor: "var(--surface)", color: "var(--primary-green)" }}
+                      >
+                        {translate(lang, "বাকি উত্তর দেখুন →", "Continue answer →")}
+                      </button>
+                    </div>
+                  )}
                   {message.role === "assistant" && Boolean(message.piiRedacted && message.piiRedacted > 0) && (
                     <div className="mt-2 rounded-lg border px-2 py-1 text-[10px] font-semibold" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)", color: "var(--primary-green)" }}>
                       {translate(lang, `গোপনীয়তা সুরক্ষা: আপনার ${message.piiRedacted}টি ব্যক্তিগত তথ্য স্বয়ংক্রিয়ভাবে গোপন রাখা হয়েছে।`, `Privacy Guard: ${message.piiRedacted} personal detail(s) automatically hidden for your safety.`)}

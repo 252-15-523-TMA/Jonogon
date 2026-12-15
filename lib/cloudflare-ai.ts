@@ -53,6 +53,15 @@ export function getCloudflareTranscriptionText(response: CloudflareResponse) {
   return typeof text === "string" ? text.trim() : "";
 }
 
+export function getCloudflareFinishReason(response: CloudflareResponse): string | null {
+  const r = response as {
+    result?: { choices?: { finish_reason?: unknown }[] };
+    choices?: { finish_reason?: unknown }[];
+  };
+  const reason = r.result?.choices?.[0]?.finish_reason ?? r.choices?.[0]?.finish_reason;
+  return typeof reason === "string" ? reason : null;
+}
+
 export function getCloudflareFailure(status: number, response: CloudflareResponse, retryAfterHeader?: string | null) {
   const errors = [
     ...(Array.isArray(response.errors) ? response.errors : []),

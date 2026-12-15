@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { punctuateBilingualTranscript } from "@/lib/bangla-punctuation";
 import {
   CLOUDFLARE_TRANSCRIPTION_FALLBACK_MODEL,
   CLOUDFLARE_TRANSCRIPTION_MODEL,
@@ -65,6 +66,8 @@ async function transcribeWithCloudflare(
   const turboPayload: Record<string, unknown> = {
     audio: base64Audio,
     vad_filter: true,
+    initial_prompt:
+      "বাংলা এবং ইংরেজি ভাষায় স্বাভাবিক বিরামচিহ্ন (।, ?, ,) সহ লিখুন। উদাহরণ: আমার এনআইডি কার্ড হারিয়ে গেছে, এখন আমি কী করব? How do I apply for an e-Passport?",
     ...(languageHint ? { language: languageHint } : {}),
   };
 
@@ -123,6 +126,10 @@ async function transcribeWithOpenAI(
   const upstreamForm = new FormData();
   upstreamForm.append("file", upload, upload.name || "speech.wav");
   upstreamForm.append("model", "whisper-1");
+  upstreamForm.append(
+    "prompt",
+    "বাংলা এবং ইংরেজি ভাষায় স্বাভাবিক বিরামচিহ্ন (।, ?, ,) সহ লিখুন। আমার এনআইডি কার্ড হারিয়ে গেছে, এখন আমি কী করব? How do I apply for an e-Passport?"
+  );
   if (languageHint) upstreamForm.append("language", languageHint);
 
   const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
@@ -180,7 +187,9 @@ export async function POST(request: Request) {
     if (cfCredentials) {
       const bytes = await upload.arrayBuffer();
       const cfResult = await transcribeWithCloudflare(cfCredentials, bytes, mimeType, languageHint);
-      if (cfResult.ok) return json({ text: cfResult.text, provider: "cloudflare" });
+      if (cfResult.ok) {
+        return json({ text: punctuateBilingualTranscript(cfResult.text, languageHint), provider: "cloudflare" });
+      }
       if (!openaiCredentials) {
         console.warn("[citizen-transcribe] Cloudflare Workers AI request failed", { code: cfResult.code });
         return json({ code: cfResult.code }, cfResult.status, cfResult.retryAfter ? { "Retry-After": cfResult.retryAfter } : {});
@@ -189,7 +198,9 @@ export async function POST(request: Request) {
 
     if (openaiCredentials) {
       const oaResult = await transcribeWithOpenAI(openaiCredentials.apiKey, upload, languageHint);
-      if (oaResult.ok) return json({ text: oaResult.text, provider: "openai" });
+      if (oaResult.ok) {
+        return json({ text: punctuateBilingualTranscript(oaResult.text, languageHint), provider: "openai" });
+      }
       console.warn("[citizen-transcribe] OpenAI Whisper request failed", { code: oaResult.code });
       return json({ code: oaResult.code }, oaResult.status);
     }

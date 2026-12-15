@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { punctuateBilingualTranscript } from "@/lib/bangla-punctuation";
 
 type Language = "bn" | "en";
 type AudioContextWindow = Window & { webkitAudioContext?: typeof AudioContext };
@@ -47,6 +48,31 @@ type SpeechWindow = Window & {
   SpeechRecognition?: SpeechRecognitionCtor;
   webkitSpeechRecognition?: SpeechRecognitionCtor;
 };
+
+const VOICE_LANG_STORAGE_KEY = "jonogon-voice-language";
+const VOICE_LANG_EVENT = "jonogon:voice-language-changed";
+
+function subscribeVoiceLangOverride(onStoreChange: () => void) {
+  window.addEventListener(VOICE_LANG_EVENT, onStoreChange);
+  window.addEventListener("storage", onStoreChange);
+  return () => {
+    window.removeEventListener(VOICE_LANG_EVENT, onStoreChange);
+    window.removeEventListener("storage", onStoreChange);
+  };
+}
+
+function getVoiceLangSnapshot(): Language | null {
+  try {
+    const val = window.localStorage.getItem(VOICE_LANG_STORAGE_KEY);
+    return val === "bn" || val === "en" ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+function getServerVoiceLangSnapshot(): Language | null {
+  return null;
+}
 
 const message = (lang: Language, bn: string, en: string) => (lang === "bn" ? bn : en);
 const maxRecordingMs = 45_000;
@@ -127,9 +153,38 @@ async function normalizeToWavBlob(audio: Blob): Promise<Blob> {
   }
 }
 
+async function polishTranscriptPunctuation(rawText: string, voiceLang: Language): Promise<string> {
+  const deterministic = punctuateBilingualTranscript(rawText, voiceLang);
+  if (rawText.trim().length < 10) return deterministic;
+
+  try {
+    const res = await fetch("/api/citizen-punctuate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: rawText.trim(), lang: voiceLang }),
+      signal: AbortSignal.timeout(3000),
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { text?: string };
+      if (typeof data.text === "string" && data.text.trim()) {
+        return data.text.trim();
+      }
+    }
+  } catch {
+    // Use instant deterministic Bangla/English punctuator fallback
+  }
+  return deterministic;
+}
+
 export function useCitizenVoiceInput(language: Language, onTranscript: (text: string) => void) {
-  const [overrideVoiceLang, setOverrideVoiceLang] = useState<Language | null>(null);
-  const voiceLang: Language = overrideVoiceLang ?? language;
+  const persistedVoiceLang = useSyncExternalStore(
+    subscribeVoiceLangOverride,
+    getVoiceLangSnapshot,
+    getServerVoiceLangSnapshot
+  );
+  const voiceLang: Language = persistedVoiceLang ?? language;
+
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [notice, setNotice] = useState("");
@@ -150,8 +205,10 @@ export function useCitizenVoiceInput(language: Language, onTranscript: (text: st
   const generationRef = useRef(0);
   const serverSttAvailableRef = useRef<boolean | null>(null);
   const browserSpeechBlockedRef = useRef(false);
-  const lastFinalIndexRef = useRef(-1);
-  const speechHadResultRef = useRef(false);
+
+  // Per-utterance speech recognition buffers (prevents duplicate/corrupted chunks in bn-BD)
+  const finalSegmentsRef = useRef<string[]>([]);
+  const lastInterimRef = useRef("");
 
   const languageRef = useRef(language);
   const voiceLangRef = useRef(voiceLang);
@@ -163,7 +220,7 @@ export function useCitizenVoiceInput(language: Language, onTranscript: (text: st
     transcriptCallbackRef.current = onTranscript;
   }, [language, voiceLang, onTranscript]);
 
-  // Probe server STT availability once on mount so SpeechRecognition can start synchronously when needed
+  // Probe server STT availability once on mount
   useEffect(() => {
     let cancelled = false;
     fetch("/api/citizen-transcribe", { method: "GET", cache: "no-store" })
@@ -203,10 +260,7 @@ export function useCitizenVoiceInput(language: Language, onTranscript: (text: st
         : audio.type.includes("ogg") ? "ogg"
           : audio.type.includes("mpeg") || audio.type.includes("mp3") ? "mp3" : "webm";
     formData.append("file", audio, `citizen-question.${extension}`);
-    // Do not force a strict single language on Whisper unless user explicitly overrode it; Whisper auto-detects Bangla/English
-    if (voiceLangRef.current) {
-      formData.append("language", voiceLangRef.current);
-    }
+    formData.append("language", voiceLangRef.current);
 
     try {
       const response = await fetch("/api/citizen-transcribe", { method: "POST", body: formData, cache: "no-store" });
@@ -261,8 +315,9 @@ export function useCitizenVoiceInput(language: Language, onTranscript: (text: st
         throw new Error(message(languageRef.current, "কথা বোঝা যায়নি। আবার চেষ্টা করুন।", "Could not transcribe the audio. Please try again."));
       }
 
-      transcriptCallbackRef.current(payload.text.trim());
-      setNotice(message(languageRef.current, "কথা লিখে দেওয়া হয়েছে। পাঠানোর আগে দেখে নিন।", "Speech added. Review it before sending."));
+      const polished = await polishTranscriptPunctuation(payload.text.trim(), voiceLangRef.current);
+      transcriptCallbackRef.current(polished);
+      setNotice(message(languageRef.current, "বিরামচিহ্নসহ কথা লিখে দেওয়া হয়েছে। পাঠানোর আগে দেখে নিন।", "Speech added with punctuation. Review before sending."));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : message(languageRef.current, "ভয়েস ইনপুটে সমস্যা হয়েছে। আবার চেষ্টা করুন।", "Voice input failed. Please try again."));
     } finally {
@@ -329,54 +384,40 @@ export function useCitizenVoiceInput(language: Language, onTranscript: (text: st
 
     try {
       const recognition = new Ctor();
-      const targetVoiceLang = voiceLangRef.current === "bn" ? "bn-BD" : "en-US";
-      const isMobile = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      recognition.lang = targetVoiceLang;
-      recognition.continuous = !isMobile;
+      const activeVoiceLang = voiceLangRef.current;
+      recognition.lang = activeVoiceLang === "bn" ? "bn-BD" : "en-US";
+      // Single-utterance mode (continuous=false) gives dramatically cleaner Bangla bn-BD accuracy without duplicated chunks
+      recognition.continuous = false;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
 
-      lastFinalIndexRef.current = -1;
-      speechHadResultRef.current = false;
+      finalSegmentsRef.current = [];
+      lastInterimRef.current = "";
       discardRecordingRef.current = false;
       recognitionRef.current = recognition;
 
       recognition.onresult = (event) => {
-        let newFinalText = "";
-        let interimText = "";
-        for (let i = Math.max(0, event.resultIndex); i < event.results.length; i += 1) {
+        const finals: string[] = [];
+        let interim = "";
+        for (let i = 0; i < event.results.length; i += 1) {
           const result = event.results[i];
           const text = result[0]?.transcript?.trim() ?? "";
           if (!text) continue;
-          if (result.isFinal) {
-            if (i > lastFinalIndexRef.current) {
-              lastFinalIndexRef.current = i;
-              newFinalText = newFinalText ? `${newFinalText} ${text}` : text;
-            }
-          } else {
-            interimText = interimText ? `${interimText} ${text}` : text;
-          }
+          if (result.isFinal) finals.push(text);
+          else interim = interim ? `${interim} ${text}` : text;
         }
-
-        if (newFinalText) {
-          speechHadResultRef.current = true;
-          transcriptCallbackRef.current(newFinalText);
+        if (finals.length > 0) {
+          finalSegmentsRef.current = finals;
         }
+        lastInterimRef.current = interim;
 
-        if (interimText) {
+        const livePreview = [finals.join(" "), interim].filter(Boolean).join(" ").trim();
+        if (livePreview) {
           setNotice(
             message(
               languageRef.current,
-              `শোনা হচ্ছে: ${interimText}`,
-              `Listening: ${interimText}`
-            )
-          );
-        } else if (newFinalText) {
-          setNotice(
-            message(
-              languageRef.current,
-              "কথা যোগ হয়েছে; আরও বলুন অথবা শেষ করতে মাইক চাপুন।",
-              "Speech added. Keep speaking or tap the mic to stop."
+              `শোনা হচ্ছে: ${livePreview}`,
+              `Listening: ${livePreview}`
             )
           );
         }
@@ -447,23 +488,38 @@ export function useCitizenVoiceInput(language: Language, onTranscript: (text: st
         if (recognitionRef.current === recognition) recognitionRef.current = null;
         clearStopTimer();
         setIsRecording(false);
-        if (!discardRecordingRef.current && speechHadResultRef.current) {
-          setNotice(
-            message(
-              languageRef.current,
-              "কথা লিখে দেওয়া হয়েছে। পাঠানোর আগে দেখে নিন।",
-              "Speech added. Review it before sending."
-            )
-          );
-        }
+        if (discardRecordingRef.current) return;
+
+        const rawTranscript = (finalSegmentsRef.current.join(" ").trim() || lastInterimRef.current).trim();
+        finalSegmentsRef.current = [];
+        lastInterimRef.current = "";
+
+        if (!rawTranscript) return;
+
+        setIsTranscribing(true);
+        setNotice(message(languageRef.current, "বিরামচিহ্ন ও বানান ঠিক করা হচ্ছে...", "Polishing punctuation..."));
+        void polishTranscriptPunctuation(rawTranscript, activeVoiceLang)
+          .then((polished) => {
+            transcriptCallbackRef.current(polished);
+            setNotice(
+              message(
+                languageRef.current,
+                "বিরামচিহ্নসহ কথা লিখে দেওয়া হয়েছে। পাঠানোর আগে দেখে নিন।",
+                "Speech added with punctuation. Review before sending."
+              )
+            );
+          })
+          .finally(() => {
+            setIsTranscribing(false);
+          });
       };
 
       recognition.start();
       setIsRecording(true);
       setNotice(
-        voiceLangRef.current === "bn"
-          ? message(languageRef.current, "বাংলায় বলুন (BN); শেষ হলে মাইক চাপুন।", "Speak in Bangla (BN), then tap the mic to finish.")
-          : message(languageRef.current, "ইংরেজিতে বলুন (EN); শেষ হলে মাইক চাপুন।", "Speak in English (EN), then tap the mic to finish.")
+        activeVoiceLang === "bn"
+          ? message(languageRef.current, "বাংলায় বলুন (BN); বলা শেষ হলে থামুন বা মাইক চাপুন।", "Speak in Bangla (BN); pause or tap mic when done.")
+          : message(languageRef.current, "ইংরেজিতে বলুন (EN); বলা শেষ হলে থামুন বা মাইক চাপুন।", "Speak in English (EN); pause or tap mic when done.")
       );
       scheduleRecordingLimit();
       return true;
@@ -565,8 +621,8 @@ export function useCitizenVoiceInput(language: Language, onTranscript: (text: st
       return;
     }
 
-    // Use instant browser Web Speech API (Bangla bn-BD / English en-US) when available & not blocked,
-    // and seamlessly fall back to server Whisper (16kHz WAV) on unsupported/blocked browsers.
+    // Use instant browser Web Speech API (Bangla bn-BD single-utterance / English en-US + punctuation polish)
+    // consistently across Home and AI Shohayak, falling back to Server Whisper (16kHz WAV) on unsupported/blocked browsers.
     const canUseBrowserSpeech = Boolean(getSpeechRecognitionCtor()) && !browserSpeechBlockedRef.current;
     if (canUseBrowserSpeech) {
       if (startBrowserSpeechRecognition()) return;
@@ -611,7 +667,11 @@ export function useCitizenVoiceInput(language: Language, onTranscript: (text: st
           };
           recorder.start(250);
           setIsRecording(true);
-          setNotice(message(languageRef.current, "বাংলা বা ইংরেজিতে বলুন; শেষ হলে মাইক চাপুন।", "Speak in Bangla or English, then tap the mic to finish."));
+          setNotice(
+            voiceLangRef.current === "bn"
+              ? message(languageRef.current, "বাংলায় বলুন (BN); শেষ হলে মাইক চাপুন।", "Speak in Bangla (BN), then tap the mic to finish.")
+              : message(languageRef.current, "ইংরেজিতে বলুন (EN); শেষ হলে মাইক চাপুন।", "Speak in English (EN), then tap the mic to finish.")
+          );
           scheduleRecordingLimit();
           return;
         } catch {
@@ -642,7 +702,13 @@ export function useCitizenVoiceInput(language: Language, onTranscript: (text: st
   }, [isTranscribing, scheduleRecordingLimit, startBrowserSpeechRecognition, startWebAudioRecording, stopRecording, transcribeRecording]);
 
   const toggleVoiceLang = useCallback(() => {
-    setOverrideVoiceLang((current) => ((current ?? languageRef.current) === "bn" ? "en" : "bn"));
+    const next: Language = voiceLangRef.current === "bn" ? "en" : "bn";
+    try {
+      window.localStorage.setItem(VOICE_LANG_STORAGE_KEY, next);
+      window.dispatchEvent(new Event(VOICE_LANG_EVENT));
+    } catch {
+      // ignore storage errors
+    }
   }, []);
 
   useEffect(() => () => {

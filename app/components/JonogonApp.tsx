@@ -720,7 +720,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
     if (activePage !== "home") cancelHomeVoiceInput();
   }, [activePage, cancelHomeVoiceInput]);
 
-  const navigateTo = (page: JonogonPage) => {
+  const prepareNavigation = (page: JonogonPage) => {
     setActivePage(page);
     if (isFeaturePage(page)) {
       setActivePortal("citizen");
@@ -733,6 +733,10 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
     }
     setIsSideMenuOpen(false);
     setIsSettingsOpen(false);
+  };
+
+  const navigateTo = (page: JonogonPage) => {
+    prepareNavigation(page);
     router.push(page === "home" ? "/" : `/${page}`);
   };
 
@@ -1606,20 +1610,21 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-1.5 overflow-x-auto">
             {[
-              { id: "home", label: t("হোম", "Home"), onClick: () => navigateTo("home"), active: activePage === "home" },
-              { id: "chat", label: t("AI সহায়ক", "AI Assistant"), onClick: () => openCitizenChat(), active: activePage === "chat" },
-              { id: "transport-info", label: t("যাতায়াত তথ্য", "Transport Info"), onClick: () => navigateTo("transport-info"), active: activePage === "transport-info" },
-              { id: "bazaar-watch", label: t("বাজার দর", "Bazaar Watch"), onClick: () => navigateTo("bazaar-watch"), active: activePage === "bazaar-watch" },
-              { id: "doc-checker", label: t("নথি পরীক্ষক", "Document Checker"), onClick: () => navigateTo("doc-checker"), active: activePage === "doc-checker" },
-              { id: "scam-detector", label: t("স্ক্যাম যাচাই", "Scam Guard"), onClick: () => navigateTo("scam-detector"), active: activePage === "scam-detector" },
-              { id: "rumor-buster", label: t("গুজব যাচাই", "RumorBuster"), onClick: () => navigateTo("rumor-buster"), active: activePage === "rumor-buster" },
-              { id: "document-graph", label: t("নথির ক্রম", "Document Path"), onClick: () => navigateTo("document-graph"), active: activePage === "document-graph" },
-              { id: "govcopilot", label: "GovCopilot", onClick: () => navigateTo("govcopilot"), active: activePage === "govcopilot" },
+              { id: "home", href: "/", label: t("হোম", "Home"), active: activePage === "home" },
+              { id: "chat", href: "/chat", label: t("AI সহায়ক", "AI Assistant"), active: activePage === "chat" },
+              { id: "transport-info", href: "/transport-info", label: t("যাতায়াত তথ্য", "Transport Info"), active: activePage === "transport-info" },
+              { id: "bazaar-watch", href: "/bazaar-watch", label: t("বাজার দর", "Bazaar Watch"), active: activePage === "bazaar-watch" },
+              { id: "doc-checker", href: "/doc-checker", label: t("নথি পরীক্ষক", "Document Checker"), active: activePage === "doc-checker" },
+              { id: "scam-detector", href: "/scam-detector", label: t("স্ক্যাম যাচাই", "Scam Guard"), active: activePage === "scam-detector" },
+              { id: "rumor-buster", href: "/rumor-buster", label: t("গুজব যাচাই", "RumorBuster"), active: activePage === "rumor-buster" },
+              { id: "document-graph", href: "/document-graph", label: t("নথির ক্রম", "Document Path"), active: activePage === "document-graph" },
+              { id: "govcopilot", href: "/govcopilot", label: "GovCopilot", active: activePage === "govcopilot" },
             ].map((navItem) => (
-              <button
+              <Link
                 key={navItem.id}
-                type="button"
-                onClick={navItem.onClick}
+                href={navItem.href}
+                onNavigate={() => prepareNavigation(navItem.id as JonogonPage)}
+                aria-current={navItem.active ? "page" : undefined}
                 className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition cursor-pointer ${
                   navItem.active ? "text-white shadow-xs" : "border hover:opacity-80"
                 }`}
@@ -1630,7 +1635,7 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                 }
               >
                 {navItem.label}
-              </button>
+              </Link>
             ))}
           </div>
         </nav>

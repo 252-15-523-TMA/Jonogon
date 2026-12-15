@@ -1672,10 +1672,22 @@ export default function JonogonApp({ initialPage = "home", initialServiceId }: {
                       <div className="flex min-h-14 items-center gap-2 rounded-2xl border px-2.5 py-2 shadow-sm transition focus-within:border-[#006A4E] focus-within:ring-2 focus-within:ring-[#006A4E]/15 sm:min-h-16 sm:gap-3 sm:px-4" style={{ borderColor: "var(--border-color)", backgroundColor: "var(--surface)" }}>
                         <Search className="h-5 w-5 shrink-0" style={{ color: "var(--primary-green)" }} />
                         <input type="text" value={citizenSearchDraft} onChange={(event) => setCitizenSearchDraft(event.target.value)} maxLength={6000} autoComplete="off" aria-label={t("আপনার প্রশ্ন লিখুন", "Ask anything")} placeholder={t("যেকোনো কিছু জিজ্ঞাসা করুন", "Ask anything")} className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none sm:text-base" style={{ color: "var(--text-main)" }} />
-                        <button type="button" onClick={() => void homeVoice.toggle()} disabled={homeVoice.isTranscribing} className="inline-flex h-11 min-w-11 shrink-0 touch-manipulation items-center justify-center gap-1 rounded-xl border px-2 transition hover:bg-black/5 disabled:cursor-wait disabled:opacity-60 dark:hover:bg-white/5 sm:min-w-[68px]" style={{ borderColor: "var(--border-color)", color: homeVoice.isRecording ? "var(--alert-red)" : "var(--text-muted)" }} aria-label={homeVoice.isRecording ? t("শোনা বন্ধ করুন", "Stop recording") : t("বাংলা বা ইংরেজিতে বলুন", "Speak in Bangla or English")} aria-pressed={homeVoice.isRecording} aria-busy={homeVoice.isTranscribing} title={homeVoice.isRecording ? t("রেকর্ডিং বন্ধ করুন", "Stop recording") : t("বাংলা বা ইংরেজিতে বলুন", "Speak in Bangla or English")}>
-                          {homeVoice.isTranscribing ? <LoaderCircle className="h-5 w-5 animate-spin" /> : homeVoice.isRecording ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-                          <span className="hidden text-[10px] font-bold sm:inline">BN/EN</span>
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => homeVoice.toggleVoiceLang()}
+                            disabled={homeVoice.isRecording || homeVoice.isTranscribing}
+                            className="h-11 rounded-xl border px-2 text-[10px] font-extrabold transition hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/5"
+                            style={{ borderColor: "var(--border-color)", color: "var(--primary-green)" }}
+                            title={t("ভয়েস ভাষা বদলান (বাংলা / English)", "Switch voice language (Bangla / English)")}
+                            aria-label={homeVoice.voiceLang === "bn" ? t("ভয়েস ভাষা: বাংলা (ইংরেজিতে বদলাতে চাপুন)", "Voice language: Bangla (click to switch to English)") : t("ভয়েস ভাষা: ইংরেজি (বাংলায় বদলাতে চাপুন)", "Voice language: English (click to switch to Bangla)")}
+                          >
+                            {homeVoice.voiceLang === "bn" ? "বাংলা" : "EN"}
+                          </button>
+                          <button type="button" onClick={() => void homeVoice.toggle()} disabled={homeVoice.isTranscribing} className="inline-flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-xl border transition hover:bg-black/5 disabled:cursor-wait disabled:opacity-60 dark:hover:bg-white/5" style={{ borderColor: homeVoice.isRecording ? "var(--alert-red)" : "var(--border-color)", color: homeVoice.isRecording ? "var(--alert-red)" : "var(--text-muted)" }} aria-label={homeVoice.isRecording ? t("শোনা বন্ধ করুন", "Stop recording") : t("বাংলা বা ইংরেজিতে বলুন", "Speak in Bangla or English")} aria-pressed={homeVoice.isRecording} aria-busy={homeVoice.isTranscribing} title={homeVoice.isRecording ? t("রেকর্ডিং বন্ধ করুন", "Stop recording") : t("বাংলা বা ইংরেজিতে বলুন", "Speak in Bangla or English")}>
+                            {homeVoice.isTranscribing ? <LoaderCircle className="h-5 w-5 animate-spin" /> : homeVoice.isRecording ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+                          </button>
+                        </div>
                         <button type="submit" disabled={!citizenSearchDraft.trim() || homeVoice.isRecording || homeVoice.isTranscribing} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40" style={{ backgroundColor: "var(--primary-green)" }} aria-label={t("চ্যাট শুরু করুন", "Start chat")} title={t("চ্যাট শুরু করুন", "Start chat")}>
                           <ArrowRight className="h-4 w-4" />
                         </button>

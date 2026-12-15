@@ -88,7 +88,7 @@ export default function CitizenAIChat({ lang, nickname }: { lang: Language; nick
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState("");
   const voiceInput = useCitizenVoiceInput(lang, (transcript) => setDraft((current) => current.trim() ? `${current.trim()} ${transcript}` : transcript));
-  const { isRecording, isTranscribing, notice: voiceNotice, setNotice: setVoiceNotice, toggle: toggleVoice, cancel: cancelVoice } = voiceInput;
+  const { isRecording, isTranscribing, notice: voiceNotice, setNotice: setVoiceNotice, voiceLang, toggleVoiceLang, toggle: toggleVoice, cancel: cancelVoice } = voiceInput;
   const pendingInitialPromptRef = useRef<string | null>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const langRef = useRef(lang);
@@ -440,6 +440,17 @@ export default function CitizenAIChat({ lang, nickname }: { lang: Language; nick
               <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={onComposerKeyDown} rows={2} maxLength={6000} placeholder={translate(lang, "যেকোনো কিছু জিজ্ঞাসা করুন", "Ask anything")} aria-label={translate(lang, "আপনার বার্তা লিখুন", "Write your message")} className="max-h-36 min-h-12 w-full resize-y bg-transparent px-2 py-1.5 text-sm outline-none" style={{ color: "var(--text-main)" }} />
               <div className="flex items-center justify-between gap-2 px-1">
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleVoiceLang()}
+                    disabled={isRecording || isTranscribing}
+                    className="h-9 rounded-lg border px-2 text-[10px] font-extrabold transition hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/5"
+                    style={{ borderColor: "var(--border-color)", color: "var(--primary-green)" }}
+                    title={translate(lang, "ভয়েস ভাষা বদলান (বাংলা / English)", "Switch voice language (Bangla / English)")}
+                    aria-label={voiceLang === "bn" ? translate(lang, "ভয়েস ভাষা: বাংলা", "Voice language: Bangla") : translate(lang, "ভয়েস ভাষা: ইংরেজি", "Voice language: English")}
+                  >
+                    {voiceLang === "bn" ? "বাংলা" : "EN"}
+                  </button>
                   <button type="button" onClick={() => { setError(""); void toggleVoice(); }} disabled={isTranscribing} className="min-h-11 min-w-11 touch-manipulation rounded-lg p-2 transition hover:bg-black/5 disabled:cursor-wait disabled:opacity-60 dark:hover:bg-white/5" style={{ color: isRecording ? "var(--alert-red)" : "var(--text-muted)" }} aria-label={isTranscribing ? translate(lang, "কথা লিখে নেওয়া হচ্ছে", "Transcribing speech") : isRecording ? translate(lang, "শোনা বন্ধ করুন", "Stop listening") : translate(lang, "বাংলা বা ইংরেজিতে বলুন", "Speak in Bangla or English")} aria-pressed={isRecording} aria-busy={isTranscribing} title={isTranscribing ? translate(lang, "কথা লিখে নেওয়া হচ্ছে", "Transcribing speech") : isRecording ? translate(lang, "শোনা বন্ধ করুন", "Stop listening") : translate(lang, "ভয়েস ইনপুট", "Voice input")}>{isTranscribing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</button>
                   {voiceNotice && <span role="status" className="max-w-[180px] truncate text-[10px]" style={{ color: "var(--text-muted)" }}>{voiceNotice}</span>}
                 </div>

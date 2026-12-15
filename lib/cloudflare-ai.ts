@@ -1,5 +1,6 @@
 export const CLOUDFLARE_CHAT_MODEL = "@cf/google/gemma-4-26b-a4b-it";
-export const CLOUDFLARE_TRANSCRIPTION_MODEL = "@cf/openai/whisper";
+export const CLOUDFLARE_TRANSCRIPTION_MODEL = "@cf/openai/whisper-large-v3-turbo";
+export const CLOUDFLARE_TRANSCRIPTION_FALLBACK_MODEL = "@cf/openai/whisper";
 
 type CloudflareError = { code?: unknown; message?: unknown };
 export type CloudflareResponse = {
@@ -23,6 +24,12 @@ export function getCloudflareCredentials() {
 
   if (!accountId || !apiToken) return null;
   return { accountId, apiToken };
+}
+
+export function getOpenAICredentials() {
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey) return null;
+  return { apiKey };
 }
 
 export function getCloudflareChatText(response: CloudflareResponse) {
